@@ -1,124 +1,25 @@
-# SkyWarden Troubleshooting Guide
+# Troubleshooting
 
-This guide helps diagnose and resolve common errors encountered when configuring, running, or training SkyWarden.
+## Model startup
 
----
+The normal path is `models/best.pt`. If the app reports missing weights, check for a stale `YOLO_MODEL_PATH` in the environment or local `.env`. Remove an obsolete override to restore the default. Keep the working directory separate from training outputs. Replacement checkpoints must be trusted local detection models with the ordered names in [common.py](../preprocessing/common.py).
 
-## 1. Quick Diagnostics
+## Dependencies
 
-Run this quick one-liner to verify your Python environment and hardware accelerator status:
+Use a clean Python 3.13 virtual environment. Install `requirements.txt` for the app or `requirements-training.txt` for all tools, then run `python -m pip check`. Install only one OpenCV provider. The manifest uses `opencv-python`. For Linux, install the system libraries in [packages.txt](../packages.txt). If a virtual environment contains multiple OpenCV providers, recreate it using the current manifest.
 
-```bash
-python -c "import torch, ultralytics, cv2; print('PyTorch:', torch.__version__); print('CUDA Available:', torch.cuda.is_available()); print('Ultralytics:', ultralytics.__version__); print('OpenCV:', cv2.__version__)"
-```
+## Uploads and predictions
 
----
+Try the built-in sample. For custom images, use a valid JPEG, PNG, BMP or TIFF within the limits shown by the uploader. Resave unsupported or damaged files in an accepted format. If detection returns no boxes, the model could have missed objects. A high model score can still accompany an incorrect type.
 
-## 2. Common Errors and Resolutions
+## Port conflicts
 
-### 2.1 Model Weights File Not Found (`FileNotFoundError`)
+Use `python -m streamlit run app.py --server.port 8502` to start on a different port. Check the terminal for the actual URL.
 
-**Symptom:**
-```
-FileNotFoundError: [Errno 2] No such file or directory: 'best40.pt'
-```
+## Data preparation
 
-**Cause:**
-Trained weights (`best40.pt` or `best.pt`) are omitted from Git due to file size constraints.
+Choose a fresh output path outside your source tree. If a converter stops, check the reported filename, dimensions, class names and coordinates. Verify there is one CSV per image and that the same file content does not cross splits. The [data guide](DATASET.md) covers the expected layouts and the optional SAM dependencies.
 
-**Resolution:**
-1. Check the Google Drive link located in the `model` pointer file in the project root.
-2. Download `best40.pt` and place it in the project root or specified models directory.
-3. Verify your `.env` points to the correct location:
-   ```env
-   YOLO_MODEL_PATH=./best40.pt
-   ```
+## Verification
 
----
-
-### 2.2 OpenCV Headless Server Error (`libGL.so.1`)
-
-**Symptom:**
-```
-ImportError: libGL.so.1: cannot open shared object file: No such file or directory
-```
-
-**Cause:**
-Standard `opencv-python` looks for X11 / OpenGL shared libraries which are missing in headless Docker containers or Linux cloud instances (e.g., Ubuntu server).
-
-**Resolution:**
-Install the headless version of OpenCV or install the missing system library:
-```bash
-# Option A: Install system graphics library
-sudo apt-get update && sudo apt-get install -y libgl1-mesa-glx libglib2.0-0
-
-# Option B: Swap to headless OpenCV in requirements
-pip uninstall -y opencv-python opencv-python-headless
-pip install opencv-python-headless
-```
-
----
-
-### 2.3 CUDA Out of Memory (OOM) During Training
-
-**Symptom:**
-```
-torch.cuda.OutOfMemoryError: CUDA out of memory. Tried to allocate 512.00 MiB
-```
-
-**Cause:**
-Batch size or input resolution exceeds GPU VRAM capacity.
-
-**Resolution:**
-1. Decrease batch size in training scripts (`training/Full_Frame_Train.py`):
-   ```python
-   # Modify batch argument from 16 to 8 or 4
-   model.train(data="data.yaml", epochs=20, imgsz=640, batch=4)
-   ```
-2. Enable mixed-precision (FP16) training: `half=True`.
-3. If running on Apple Silicon, use MPS:
-   ```python
-   device = "mps" if torch.backends.mps.is_available() else "cpu"
-   ```
-
----
-
-### 2.4 Streamlit Port Conflict (`Port 8501 is already in use`)
-
-**Symptom:**
-```
-Network error: Port 8501 is already in use.
-```
-
-**Cause:**
-Another background instance of Streamlit is active.
-
-**Resolution:**
-Specify an alternative port via the CLI:
-```bash
-streamlit run app.py --server.port 8502
-```
-Or terminate existing processes on port 8501:
-```bash
-# macOS / Linux
-lsof -ti:8501 | xargs kill -9
-```
-
----
-
-### 2.5 Segment Anything (SAM) Checkpoint Missing
-
-**Symptom:**
-```
-FileNotFoundError: sam_vit_h_4b8939.pth not found
-```
-
-**Cause:**
-`preprocessing/SAM_Bounding_Box.py` requires Meta's Vision Transformer checkpoint.
-
-**Resolution:**
-Download the ViT-H checkpoint directly from Meta's official repository:
-```bash
-wget https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth
-```
-Update the path in `preprocessing/SAM_Bounding_Box.py` to match the downloaded checkpoint location.
+Run `python -m unittest discover -s tests -v` for regression tests and `python tests/smoke_training.py` for temporary one-epoch CPU runs. The smoke tests use synthetic images. Their scores have no bearing on the shipped model.

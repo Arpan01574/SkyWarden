@@ -1,123 +1,23 @@
-# SkyWarden System Architecture & Pipeline Specification
+# SkyWarden architecture
 
-This document details the architectural design, algorithmic workflow, and system modules powering SkyWarden.
+## Inference
 
----
+The Streamlit entry point [app.py](../app.py) displays the upload control and a sample button before loading any weights. Importing the module does not start a server. The command-line shortcut delegates to Streamlit using the project virtual environment when available.
 
-## 1. High-Level System Architecture
+[detector.py](../detector.py) validates size and decoded format, handles EXIF orientation, scales 16-bit grayscale data to 8 bits and converts to RGB. The longest edge is limited to 2,048 pixels for display and inference. The app does not save uploaded images to disk.
 
-SkyWarden is designed around a multi-tier modular pipeline integrating computer vision models, rule-based classification heuristics, and a reactive user interface:
+The [shipped YOLOv8m checkpoint](../models/best.pt) carries a 77-class detection head. SkyWarden compares its labels with the [ordered dataset names](../preprocessing/common.py) before predicting. A cached model is keyed by the resolved path, modification timestamp and file size. A lock serializes access to the shared Ultralytics predictor.
 
-```
-┌────────────────────────────────────────────────────────┐
-│                   User Upload Layer                    │
-│   (Streamlit Interface, Image Validation & Buffer)     │
-└───────────────────────────┬────────────────────────────┘
-                            │
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│               Inference & Detection Core               │
-│        Ultralytics YOLOv8 Architecture (PyTorch)       │
-│  - Spatial feature extraction (CSPDarknet53 backbone)  │
-│  - Multi-scale feature fusion (PANet neck)             │
-│  - Anchor-free bounding box regression & class heads   │
-└───────────────────────────┬────────────────────────────┘
-                            │
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│             Allegiance Evaluation Engine               │
-│  - Heuristic mapping against designated coalitions     │
-│  - Friend / Enemy / Neutral / Unknown status labeling  │
-│  - Threat aggregation & highest alert level selection  │
-└───────────────────────────┬────────────────────────────┘
-                            │
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│            Rendering & Notification Engine             │
-│  - Bounding box rendering with OpenCV                  │
-│  - Green (Friendly) / Red (Hostile) / White (Unknown)  │
-│  - Visual alert banners, audio cues, and summary stats │
-└────────────────────────────────────────────────────────┘
-```
+The detector filters scores below 0.25. Its output consists of boxes, class names and model scores. The application displays a separate empty result if there are no detections. The output conveys no affiliation, threat status or safety assessment.
 
----
+## Data and training
 
-## 2. Core Modules
+Both converters use one label mapping. They build a new dataset in temporary storage beside the requested destination. Publication happens only after validation, copying and manifest generation succeed. Identical file contents across splits cause an error. Near duplicates and related images still need manual review.
 
-### 2.1 Web Application Layer (`app.py`)
-- **Technology:** Streamlit
-- **Responsibilities:**
-  - Manages browser sessions and drag-and-drop file inputs (JPEG, PNG, WebP).
-  - Handles image memory buffers with Python PIL and NumPy.
-  - Dynamically renders annotated output arrays and real-time alert widgets.
+The [SAM helper](../preprocessing/SAM_Bounding_Box.py) writes separate JSON proposals for unlabeled training images. A human must verify the geometry and assign a type before use. The training scripts do not consume proposal files automatically.
 
-### 2.2 Deep Learning Detector (`model/best40.pt`)
-- **Framework:** PyTorch via Ultralytics YOLOv8.
-- **Model Topology:**
-  - Backbone: Modified CSPDarknet with Cross-Stage Partial connections for robust feature extraction at varied scales.
-  - Neck: Path Aggregation Network (PANet) ensuring spatial details from lower layers reach classification heads.
-  - Head: Decoupled anchor-free detection head predicting bounding box coordinates $(x, y, w, h)$, objectness confidence, and class distributions across 77 categories simultaneously.
+The [training runner](../training/runner.py) validates the generated dataset layout, initializes a detection model and supplies the selected training settings to Ultralytics. Each invocation creates a separate run. The [data guide](DATASET.md) describes the three entry points.
 
-### 2.3 Threat Evaluation Logic
-- Incoming detections above confidence threshold (default $\tau = 0.40$) are compared against:
-  - **`friend_classes`:** Friendly military aircraft list.
-  - **`enemy_classes`:** Opposing military aircraft inventory.
-- When any detected aircraft matches an entry in `enemy_classes`:
-  - An emergency warning banner (`⚠️ HOSTILE AIRCRAFT DETECTED`) is raised immediately.
-  - Bounding box coordinates are drawn in bright red (`(0, 0, 255)` in BGR).
-- Friendly matches are drawn in green (`(0, 255, 0)` in BGR).
-- Unclassified or unrecognized classes are outlined in neutral white (`(255, 255, 255)`).
+## Historical evidence
 
----
-
-## 3. Training & Labeling Pipeline
-
-```
-[Raw Aerial Images]
-        │
-        ├─────────────────────────────┐
-        ▼                             ▼
-[CSV Ground Truth]           [Unlabeled Images]
-        │                             │
-        ▼                             ▼
-[dataset_split_preprocessing] [SAM_Bounding_Box] (Meta SAM)
-        │                             │
-        └──────────────┬──────────────┘
-                       ▼
-             [YOLO Formatted Data]
-                       │
-       ┌───────────────┴───────────────┐
-       ▼                               ▼
-[Full_Frame_Train]             [crop_preprocessing]
-  (20 Epochs Full Train)               │
-       │                               ▼
-       ▼                    [crop_classification_train]
-[full_frame_freeze_train]    (Fine-grained crop training)
-  (10 Epochs Backbone Freeze)
-       │
-       ▼
-[Final Weights: best40.pt]
-```
-
-### 3.1 Semi-Automated Annotation (SAM)
-`preprocessing/SAM_Bounding_Box.py` uses Meta's Segment Anything Model (`sam_vit_h_4b8939.pth`) to evaluate low-contrast or partially occluded aircraft silhouettes, translating segmentation masks into tight bounding boxes to augment sparse ground-truth labels.
-
-### 3.2 Two-Stage Detection Training
-1. **Full-Frame Training (`training/Full_Frame_Train.py`):**
-   - Base weights initialized from pre-trained YOLOv8 weights.
-   - Standard augmentation: Mosaic, MixUp, HSV jitter, random affine transformations.
-   - Optimization: SGD with Cosine Annealing learning rate schedule.
-2. **Backbone Freeze Refinement (`training/full_frame_freeze_train.py`):**
-   - Freezes initial 20 layers of the feature extractor.
-   - Fine-tunes neck and detection heads with lower learning rate to stabilize gradients.
-
----
-
-## 4. Latency & Resource Benchmarks
-
-| Hardware Profile | Image Resolution | Inference Latency | FPS |
-|---|---|---|---|
-| NVIDIA RTX 3080 / 4080 | 1024 × 1024 | 18 – 24 ms | ~45 FPS |
-| NVIDIA T4 (Cloud GPU) | 1024 × 1024 | 35 – 48 ms | ~22 FPS |
-| Apple Silicon M-series (MPS) | 1024 × 1024 | 45 – 65 ms | ~18 FPS |
-| Intel/AMD x86 CPU (AVX2) | 1024 × 1024 | 180 – 260 ms | ~4 FPS |
+The shipped model records Ultralytics 8.3.73, a starting file named `best10.pt`, 20 epochs, 20 frozen layers, 640-pixel training inputs, batch size 16 and a validation split. Those settings describe the stored run. The original starting weights and data partition are absent. See [recorded metrics](../README.md#evaluation-evidence) for the distinction between the saved checkpoint and the final epoch.

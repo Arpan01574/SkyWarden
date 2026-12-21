@@ -1,16 +1,35 @@
-name: Streamlit Deployment
+name: Verify SkyWarden
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-    environment:
-      name: streamlit
-      url: https://skywarden.streamlit.app/
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      YOLO_OFFLINE: "true"
+      YOLO_AUTOINSTALL: "false"
+      MPLBACKEND: Agg
     steps:
-      - name: Report Streamlit Cloud Status
-        run: echo "SkyWarden live deployment active at https://skywarden.streamlit.app/"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install and check dependencies
+        run: |
+          python -m pip install -r requirements-training.txt
+          python -m pip check
+      - name: Verify data protection, checkpoint and Streamlit UI
+        run: python -m unittest discover -s tests -v
+      - name: Smoke test training stages on synthetic inputs
+        run: python tests/smoke_training.py

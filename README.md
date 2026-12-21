@@ -1,255 +1,77 @@
-# SkyWarden ✈️
+# SkyWarden
 
-**AI-powered aerial image analysis that detects, identifies, and flags military aircraft in real time and process it.**
+[Open the Streamlit demo](https://skywarden.streamlit.app/) · [Verification workflow](https://github.com/Arpan01574/SkyWarden/actions/workflows/deploy.yml)
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://skywarden.streamlit.app/)
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
-![YOLOv8](https://img.shields.io/badge/Model-YOLOv8-8A2BE2)
-![Streamlit](https://img.shields.io/badge/App-Streamlit-FF4B4B)
-![PyTorch](https://img.shields.io/badge/Backend-PyTorch-EE4C2C)
-![Documentation](https://img.shields.io/badge/docs-available-informational)
+SkyWarden uses a YOLOv8m detector to locate and label 77 aircraft types in still images. Select **Try a sample image** or upload a photo to see bounding boxes, predicted types and model scores. The model can miss aircraft and confuse similar shapes. An image alone cannot establish allegiance, intent or safety.
 
-> 🚀 **Live Interactive Demo:** Experience SkyWarden in real-time in your browser: **[skywarden.streamlit.app](https://skywarden.streamlit.app/)**
+![Bundled example image](images/sample_f16.jpg)
 
-SkyWarden is a computer-vision system that detects military aircraft in aerial images, classifies each as friendly or enemy, and raises an alert the moment a hostile aircraft is spotted.
+## Run locally
 
-## Table of Contents
-
-- [Documentation Index](#documentation-index)
-- [Objective](#objective)
-- [Architecture](#architecture)
-- [Features](#features)
-- [Demo](#demo)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [How It Works](#how-it-works)
-- [Dataset](#dataset)
-- [Results](#results)
-- [Known Limitations](#known-limitations)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [Security](#security)
-- [Changelog](#changelog)
-- [License](#license)
-- [Acknowledgments](#acknowledgments)
-- [Citation](#citation)
-- [Support](#support)
-- [Contributors](#contributors)
-
-## Documentation Index
-
-Explore in-depth documentation guides for developers, operators, and researchers:
-
-- 🏗️ **[System Architecture & Pipeline Specification](docs/ARCHITECTURE.md)** — Architectural components, YOLOv8 topology, and SAM auto-annotation.
-- 📊 **[Dataset & Taxonomy Guide](docs/DATASET.md)** — Comprehensive breakdown of 77 military aircraft classes and annotation format conversions.
-- 🚀 **[Deployment & Production Guide](docs/DEPLOYMENT.md)** — Local setups, production Docker containers, and cloud deployments.
-- 🛠️ **[Troubleshooting & Diagnostics](docs/TROUBLESHOOTING.md)** — Fixes for PyTorch CUDA/MPS, OpenCV headless, and Streamlit issues.
-- 🤝 **[Contributing Guidelines](CONTRIBUTING.md)** — Development workflow, branching conventions, and commit formatting.
-- 🔒 **[Security Policy](SECURITY.md)** — Supported versions, vulnerability disclosures, and machine learning security practices.
-- 📜 **[Project Changelog](CHANGELOG.md)** — Detailed history of releases and milestone tracking.
-
-## Objective
-
-SkyWarden demonstrates how modern computer vision can automatically detect and classify military aircraft from aerial imagery while providing an immediate friend-or-enemy assessment for situational awareness. It combines a YOLOv8 detector, a Segment-Anything-assisted labeling pipeline, and a Streamlit front end into a single end-to-end demo — from raw aerial imagery to an annotated, alert-triggering result.
-
-## Architecture
-
-```
-Input Image
-     │
-     ▼
-YOLOv8 Detection + Classification
-     │
-     ▼
-Friend / Enemy Mapping
-     │
-     ▼
-Annotated Output + Alert
-```
-
-Detection and classification happen in a single YOLOv8 pass (one model predicts both the box and the aircraft type); the friend/enemy step is a separate rule-based lookup against the static allegiance lists in `app.py`. See [How It Works](#how-it-works) for the full pipeline, including preprocessing and training.
-
-## Features
-
-- **Aircraft detection** — locates aircraft in an aerial image and draws bounding boxes with class name and confidence score.
-- **77-class recognition** — recognizes 77 distinct aircraft types, from fighters and bombers to transports and UAVs.
-- **Friend/enemy classification** — cross-references each detected type against a curated allegiance list and colors boxes accordingly (green = friend, red = enemy, white = unrecognized).
-- **Real-time alerts** — surfaces a clear on-screen warning the moment any enemy aircraft is detected.
-- **Web interface** — drag-and-drop image upload via Streamlit, no setup beyond installing dependencies.
-- **Reproducible training pipeline** — scripts to go from raw labeled data to a trained YOLOv8 checkpoint, including SAM-assisted auto-labeling.
-
-## Demo
-
-| Sample input | Model validation predictions |
-|---|---|
-| ![Sample aircraft image](images/sample_f16.jpg) | ![Validation batch predictions](results/val_batch0_pred.jpg) |
-
-More raw sample inputs are in `images/`. Full evaluation plots and validation prediction grids from training are in `results/`. Note the grid above is YOLO's standard per-class training visualization — the live app's actual output uses green/red boxes for the friend/enemy call instead.
-
-> If these don't render wherever you're previewing this file, it's because `images/` and `results/` need to sit alongside the README — the paths are relative to the repo, not broken links.
-
-## Tech Stack
-
-**Deep Learning & Computer Vision**
-- [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) — object detection
-- [PyTorch](https://pytorch.org/) — model backend
-- [OpenCV](https://opencv.org/) — image processing & annotation
-- [Segment Anything (SAM)](https://github.com/facebookresearch/segment-anything) — automated bounding-box labeling
-
-**Data & Evaluation**
-- [NumPy](https://numpy.org/) · [Pandas](https://pandas.pydata.org/) · [Matplotlib](https://matplotlib.org/) · [scikit-learn](https://scikit-learn.org/)
-
-**Application**
-- [Streamlit](https://streamlit.io/) — web interface
-- [python-dotenv](https://pypi.org/project/python-dotenv/) — environment configuration
-
-## Project Structure
-
-```
-SkyWarden/
-├── app.py                              # Streamlit app: detection + friend/enemy alerting
-├── requirements.txt                    # Python dependencies
-├── model                               # Pointer file — link to trained weights (see Getting Started)
-├── images/                             # Sample aircraft images used for docs/demo
-├── preprocessing/
-│   ├── dataset_split_preprocessing.py  # CSV → YOLO labels, train/val/test split
-│   ├── crop_preprocessing.py           # Restructures cropped, per-class images for classification training
-│   └── SAM_Bounding_Box.py             # Auto-generates bounding boxes with Segment Anything
-├── training/
-│   ├── Full_Frame_Train.py             # Trains YOLOv8 on full aerial frames
-│   ├── full_frame_freeze_train.py      # Resumes training with backbone frozen
-│   └── crop_classification_train.py    # Fine-tunes on cropped, single-aircraft images
-├── results/                            # Training curves & evaluation plots
-├── .gitignore
-└── README.md
-```
-## Getting Started
-
-### Prerequisites
-
-- Python 3.9+
-- pip (or conda)
-- A CUDA-capable GPU is recommended for training, but not required for running the app with a pre-trained checkpoint
-
-### Installation
+Use Python 3.13. The [trained checkpoint](models/best.pt) is included. No API key or separate model download is required.
 
 ```bash
-git clone https://github.com/ashishsps20/SkyWarden.git
+git clone https://github.com/Arpan01574/SkyWarden.git
 cd SkyWarden
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+python -m venv .venv
 ```
 
-`requirements.txt` covers both the app and the preprocessing/training scripts.
+Activate with `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash, then run the following commands.
 
-### Model Weights
-
-Trained weights aren't checked into the repo (see `.gitignore`). Download them from the link in the `model` file and note the local path.
-
-### Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-YOLO_MODEL_PATH=/path/to/your/trained/model.pt
-```
-
-### Run the App
-
-Click the ▶️ **Play** button on `app.py` in VS Code, or run via terminal:
 ```bash
-streamlit run app.py
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
 
-Open the local URL Streamlit prints (typically `http://localhost:8501`), upload an aerial image, and view the annotated result.
+The shortcut `python app.py` also works. To use a different trusted checkpoint with the same 77 labels, set `YOLO_MODEL_PATH` in the environment or local `.env`. Relative paths resolve from the project directory.
 
-## How It Works
+## How the demo works
 
-1. **Label preparation** — `dataset_split_preprocessing.py` converts the dataset's CSV bounding-box annotations into YOLO-format `.txt` labels and splits the data 70/20/10 into train/val/test.
-2. **Auto-labeling (optional)** — `SAM_Bounding_Box.py` runs Meta's Segment Anything Model over unlabeled images and converts the resulting masks into YOLO-format boxes.
-3. **Classification data prep** — `crop_preprocessing.py` restructures a folder of cropped, per-class aircraft images into the same YOLO layout (one full-image box per crop) for a classification-style fine-tuning pass.
-4. **Training** — `Full_Frame_Train.py` trains YOLOv8 on full aerial frames for 20 epochs; `full_frame_freeze_train.py` resumes from a checkpoint with the first 20 layers frozen for 10 more epochs; `crop_classification_train.py` fine-tunes the same way on cropped images.
-5. **Inference** — `app.py` loads the trained checkpoint, runs detection on the uploaded image, and checks each predicted class name against two static allegiance lists (`friend_classes`, `enemy_classes`) to color-code boxes and trigger the enemy-detected alert.
+1. [app.py](app.py) accepts JPEG, PNG, BMP and TIFF images. The limits are 20 MB, 20 megapixels and 8,192 pixels per side.
+2. [detector.py](detector.py) handles orientation and color conversion, limits the long edge to 2,048 pixels, and loads the detector on first use. It checks the model task and ordered class names.
+3. The app displays scores of at least 25%. Colors distinguish predicted types. An empty prediction means the model found no aircraft above the threshold.
 
-## Dataset
+## Evaluation evidence
 
-Trained on the [Military Aircraft Detection Dataset](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data) from Kaggle — 77 labeled aircraft classes spanning fighters, bombers, transports, helicopters, and UAVs, used for both detection (full frame) and classification (cropped) training.
+The checkpoint contains 25,900,903 parameters and a 20-epoch history. Its saved validation metrics differ slightly from the final history row.
 
-For complete class taxonomy, CSV and YOLO annotation schemas, and data partitioning details, refer to the [Dataset Documentation](docs/DATASET.md).
+| Detection metric | Saved checkpoint | Final history row |
+|---|---:|---:|
+| Precision | 0.81434 | 0.78643 |
+| Recall | 0.67908 | 0.69346 |
+| mAP at IoU 0.50 | 0.76219 | 0.76086 |
+| mAP at IoU 0.50–0.95 | 0.70456 | 0.70157 |
 
-## Results
+These measurements come from the stored validation record. The original split manifest is unavailable, so independent test performance remains unverified. The [example files](images/) are informal demonstrations. Their filenames can disagree with the model.
 
-Training ran for 20 epochs on the full-frame detector. These are approximate values read from the training curves in `results/results.png`, not exact logged metrics — see `results/` for the full confusion matrix and PR/F1 curves.
+[Training curves](results/results.png) · [Precision–recall plot](results/PR_curve.png) · [Confusion matrix](results/confusion_matrix_normalized.png) · [Validation predictions](results/val_batch0_pred.jpg)
 
-| Metric | Value |
-|---|---:|
-| Precision | ~0.78 |
-| Recall | ~0.69 |
-| mAP@50 | ~0.76 |
-| mAP@50–95 | ~0.70 |
-| Classes | 77 |
+## Data preparation and training
 
-## Known Limitations
+See the [dataset guide](docs/DATASET.md) for input layouts, safe conversion, optional SAM proposals and the commands for each stage. The converters copy data to a new destination and write `dataset.yaml` plus a split manifest. Existing outputs are protected. Keep the input, converted data and training runs in separate directories.
 
-- **Dependencies aren't version-pinned** — `requirements.txt` lists packages without specific versions; pin them once you've confirmed a working set.
-- **No license file** — see [License](#license).
-- **Hardcoded paths** — the preprocessing and training scripts use local Windows paths (`C:\arpan\...`) and Kaggle paths (`/kaggle/working/...`) that need updating before running elsewhere.
-- **Class-name mismatch** — `app.py`'s `friend_classes` list includes `"FA18"`, while `dataset_split_preprocessing.py`'s `CLASS_NAMES` uses `"F18"` for the same aircraft. Worth confirming against your trained model's actual `model.names` so F/A-18 detections aren't miscategorized as "Unknown."
-- **Static allegiance list** — friend/enemy status is a hardcoded lookup in `app.py`, not a learned or configurable property; relabeling an aircraft means editing source code.
+The scripts support new experiments. Exact reproduction of the original weights also requires the original inputs, splits and starting checkpoint.
 
-## Roadmap
+## Verification
 
-- [ ] Pin versions in `requirements.txt`
-- [ ] Move `friend_classes` / `enemy_classes` into an external config (JSON/YAML)
-- [ ] Add batch and video/stream inference
-- [ ] Add automated tests for the preprocessing pipeline
-- [ ] Containerize with Docker for easier setup
-- [ ] Publish a versioned model release instead of a Drive link
-- [ ] Expose detection through a REST API
-- [ ] Export the model to ONNX for broader deployment options
-
-## Contributing
-
-Contributions are warmly welcomed! Please check out the full [Contributing Guide](CONTRIBUTING.md) for branch naming conventions, PR guidelines, and coding standards.
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -m "feat: add your feature"`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a pull request
-
-## Security
-
-For vulnerability disclosures and reporting procedures, review our [Security Policy](SECURITY.md).
-
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for a complete history of changes, version milestones, and roadmap items.
-
-## License
-
-No license has been specified for this project yet, so all rights are reserved by the authors by default. Consider adding an [MIT](https://choosealicense.com/licenses/mit/), [Apache 2.0](https://choosealicense.com/licenses/apache-2.0/), or similar open-source license if you want others to use or build on this code.
-
-## Acknowledgments
-
-- [Ultralytics](https://github.com/ultralytics/ultralytics) for YOLOv8
-- [Meta AI](https://github.com/facebookresearch/segment-anything) for Segment Anything (SAM)
-- [a2015003713](https://www.kaggle.com/a2015003713) for the Military Aircraft Detection Dataset on Kaggle
-
-## Citation
-
-If you use SkyWarden in research or a derivative project, please cite this repository:
-
-```
-SkyWarden — Military Aircraft Detection & Friend/Enemy Classification
-https://github.com/ashishsps20/SkyWarden
+```bash
+python -m pip install -r requirements-training.txt
+python -m pip check
+python -m unittest discover -s tests -v
+python tests/smoke_training.py
 ```
 
-## Support
+The regression suite loads the actual model and tests the Streamlit interface, invalid inputs, label order, data preservation and repeat conversions. SAM file handling uses a simulated predictor. The CPU smoke test runs one epoch per stage on temporary synthetic images. These checks do not measure accuracy. [GitHub Actions](.github/workflows/deploy.yml) runs the suite. Streamlit hosting is configured separately.
 
-For questions, bug reports, or feature requests, please open an issue in this repository.
+## Project documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Attribution and licensing
+
+This fork builds on [the original SkyWarden repository](https://github.com/ashishsps20/SkyWarden). Credit the original contributors when citing the project. There is no project-level license file. Check the applicable terms before redistributing code, images, weights or data.
+
+The project uses [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), [PyTorch](https://pytorch.org/), [Meta Segment Anything](https://github.com/facebookresearch/segment-anything) and the [Military Aircraft Detection Dataset](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data).
 
 ## Contributors
 
