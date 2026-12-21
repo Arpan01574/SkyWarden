@@ -1,103 +1,64 @@
-# SkyWarden Dataset Guide
+# Data preparation and training
 
-This document provides complete documentation for the dataset utilized in training and evaluating the SkyWarden aircraft detection and identification system.
+Use Python 3.13 from the repository root with `python -m pip install -r requirements-training.txt`. The [dataset on Kaggle](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data) is external. Keep backups and review the terms for the source data and weights.
 
----
+## Class IDs and full frames
 
-## 1. Dataset Overview
+[CLASS_NAMES](../preprocessing/common.py) is the canonical order of the 77 types. IDs are zero-based. The converters accept FA18 as an alias for F18. They reject unknown names.
 
-The project utilizes the [Military Aircraft Detection Dataset](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data) hosted on Kaggle. The dataset contains high-resolution aerial and ground-based imagery capturing a wide diversity of military aircraft in varied lighting conditions, angles, and operational environments.
-
-- **Total Classes:** 77 distinct aircraft types
-- **Domain:** Military fixed-wing aircraft, bombers, transports, reconnaissance UAVs, and rotorcraft
-- **Primary Task:** Multi-class object detection and categorization
-- **Secondary Task:** Friend / Enemy identification based on allegiance mapping
-
----
-
-## 2. Aircraft Classes & Categorization
-
-The 77 aircraft classes recognized by the model include:
-
-### Combat & Fighter Aircraft
-- `A10`, `A29`, `AV8B`, `B1`, `B2`, `B52`
-- `F117`, `F14`, `F15`, `F16`, `F18` (FA18), `F22`, `F35`, `F4`
-- `J10`, `J20`, `JH7`, `JAS39`, `JF17`
-- `Mirage2000`, `Mig29`, `Mig31`, `Su24`, `Su25`, `Su27`, `Su34`, `Su35`, `Su57`
-- `Rafale`, `Tornado`, `Typhoon`, `Vulcan`
-
-### Transport, Patrol & Airborne Early Warning (AEW)
-- `C130`, `C17`, `C2`, `C5`, `E2`, `E7`, `KC135`, `P3`, `Tu160`, `Tu95`, `V22`, `Y20`
-
-### Trainers & Light Attack
-- `Alpha_Jet`, `Hawk`, `L15`, `L39`, `T45`, `T6`, `Yak130`
-
-### Helicopters & Rotary Wing
-- `AH64`, `CH47`, `Ka52`, `Mi24`, `Mi28`, `Mi8`, `UH60`, `Z10`, `Z19`
-
-### Strategic Reconnaissance, UAVs & Support
-- `MQ9`, `RQ4`, `SR71`, `U2`, `Wing_Loong`
-
----
-
-## 3. Annotation Formats
-
-### Original CSV Format
-The source dataset provides bounding box annotations in tabular CSV format with the following schema:
+Put each JPG, JPEG or PNG file beside one CSV with the same stem in a flat source folder. Use one row per object. For a 1920 × 1080 image named `frame.jpg`, a valid `frame.csv` is shown below.
 
 ```csv
 filename,width,height,class,xmin,ymin,xmax,ymax
-image_0001.jpg,1920,1080,F16,450,210,890,560
-image_0002.jpg,1280,720,Su35,120,80,600,410
+frame.jpg,1920,1080,F16,480,270,1440,810
 ```
 
-### YOLOv8 Label Format
-During preprocessing via `preprocessing/dataset_split_preprocessing.py`, annotations are normalized and mapped into the standard YOLO format:
+This produces `27 0.5 0.5 0.5 0.5`. The four numbers after the type ID are the normalized center coordinates, width and height. Reversed, zero-area and out-of-bounds boxes are rejected. The CSV dimensions must match the decoded image. The file stem establishes the pair.
 
-$$\text{box} = [ \text{class\_id}, x_{\text{center}}, y_{\text{center}}, \text{width}, \text{height} ]$$
+```bash
+python preprocessing/dataset_split_preprocessing.py datasets/raw datasets/frames --seed 42
+```
 
-Where:
-- `class_id`: Integer index corresponding to the class name ($0 \dots 76$)
-- $x_{\text{center}}, y_{\text{center}}$: Center coordinates normalized by image width and height $[0.0, 1.0]$
-- $\text{width}, \text{height}$: Bounding box dimensions normalized by image width and height $[0.0, 1.0]$
+Provide at least three distinct pairs. The converter shuffles sorted stems with the supplied seed, reserves roughly 20% for validation and 10% for testing, and keeps at least one example in each split. The remaining images go to training. The split does not stratify by type or group related scenes. Inspect the manifest for those issues before evaluating a model.
 
-Example label file (`image_0001.txt`):
+## Cropped images
+
+Provide pre-split directories in the form `datasets/crops/train/F16/photo.png`. The three parent directories must be `train`, `val` and `test`, each with at least one image in a known class folder. Each crop receives a single full-image detection box. The converter prefixes filenames with their class folder to avoid collisions and preserves all source files.
+
+```bash
+python preprocessing/crop_preprocessing.py datasets/crops datasets/crop_boxes
+```
+
+Each converter writes a new destination containing the following files and directories.
+
 ```text
-14 0.348958 0.356481 0.229167 0.324074
+dataset.yaml
+manifest.csv
+train/images/   train/labels/
+val/images/     val/labels/
+test/images/    test/labels/
 ```
 
----
+The manifest records each source, split, output name and image digest. Identical image bytes in different splits, colliding output labels and overlapping input/output paths are rejected. Choose a new destination for each run. No conversion command deletes the originals.
 
-## 4. Dataset Partitioning
+## Optional segmentation review
 
-The preprocessor partitions labeled imagery using a stratified split:
-- **Training Set (70%):** Utilized for deep feature representation and bounding box regression.
-- **Validation Set (20%):** Monitored per epoch for early stopping and hyperparameter tuning.
-- **Test Set (10%):** Held-out partition for unbiased final benchmark evaluation.
+Provide a separate dataset folder containing unlabeled `train/images` files and a local [SAM ViT-H checkpoint](https://github.com/facebookresearch/segment-anything#model-checkpoints). The helper skips any existing matching file under `train/labels`. It never visits the validation or test folders.
 
-```
-dataset/
-├── images/
-│   ├── train/
-│   ├── val/
-│   └── test/
-└── labels/
-    ├── train/
-    ├── val/
-    └── test/
+```bash
+python preprocessing/SAM_Bounding_Box.py datasets/review_input datasets/proposals --checkpoint models/sam_vit_h.pth
 ```
 
----
+The output contains per-image JSON files with normalized candidate boxes and mask scores. They are unclassified suggestions for manual review. Keep human labels and evaluation data separate.
 
-## 5. Preprocessing Scripts
+## Training commands
 
-1. **`dataset_split_preprocessing.py`**:
-   - Parses the primary annotation CSV.
-   - Converts coordinates from absolute pixel offsets $(x_{\min}, y_{\min}, x_{\max}, y_{\max})$ to YOLO normalized format.
-   - Generates directory hierarchies and outputs `data.yaml`.
+Start a new run for each stage. These commands use the CPU by default. Adjust `--batch` and `--device` for your machine. Full-frame training initializes YOLOv8m from scratch unless you supply a local checkpoint. Fine-tuning requires an existing detector with matching label order. Both fine-tuning scripts freeze the first 20 layers and start a new optimizer run.
 
-2. **`SAM_Bounding_Box.py`**:
-   - Leverages Meta's Segment Anything Model (SAM) for pseudo-labeling and boundary refinement on unannotated aerial frames.
+```bash
+python training/Full_Frame_Train.py --data datasets/frames/dataset.yaml --output runs/full
+python training/full_frame_freeze_train.py --data datasets/frames/dataset.yaml --weights runs/full/weights/best.pt --output runs/frozen
+python training/crop_classification_train.py --data datasets/crop_boxes/dataset.yaml --weights runs/frozen/weights/best.pt --output runs/crops
+```
 
-3. **`crop_preprocessing.py`**:
-   - Isolates bounding box crops per aircraft class to allow secondary fine-grained classifier training.
+The default epoch counts are 20, 10 and 10 respectively. Keep the generated manifest, starting checkpoint, run arguments, logs and software versions with each experiment. Only evaluate on held-out labels after selecting a model. Training writes to the designated run directory and never replaces the demo weights.

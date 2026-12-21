@@ -16,10 +16,13 @@ env/
 *.pt
 *.onnx
 *.h5
-models/
-!models/
+models/*
 !models/best.pt
 test_aircraft_images/
+/datasets/
+/runs/
+/Ultralytics/
+*.pth
 
 # Ignore VSCode settings
 .vscode/
@@ -37,6 +40,3 @@ Thumbs.db
 
 # Ignore Jupyter Notebook checkpoints (if used)
 .ipynb_checkpoints/
-
-#models 
-.pt

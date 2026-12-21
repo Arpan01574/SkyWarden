@@ -1,27 +1,10 @@
-import os
-import torch
-from ultralytics import YOLO
+"""Fine-tune a detector on full frames with the first 20 layers frozen."""
 
-model = YOLO("../input/yolo-checkpoints/yolov8-m-best.pt")
-DATASET_YAML = "/kaggle/working/dataset/dataset.yaml"  
-CHECKPOINT_DIR = "/kaggle/working/yolo-checkpoints"  
+if __package__:
+    from .runner import main
+else:
+    from runner import main
 
-os.makedirs(CHECKPOINT_DIR, exist_ok=True)
 
-num_gpus = torch.cuda.device_count()
-print(f" Using {num_gpus} GPUs!")
-
-model.train(
-    data=DATASET_YAML,
-    epochs=10,
-    imgsz=640,
-    device=0, 
-    batch=16,
-    save=True,
-    save_period=5,
-    freeze=20,
-    project=CHECKPOINT_DIR,
-    name="yolo_aircraft_training"
-)
-
-print(f" Checkpoints are saved in {CHECKPOINT_DIR}")
+if __name__ == "__main__":
+    main(__doc__, epochs=10, freeze=20)

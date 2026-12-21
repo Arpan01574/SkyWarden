@@ -1,87 +1,87 @@
-import os
-import pandas as pd
-import shutil
-from sklearn.model_selection import train_test_split
+"""Convert paired image/CSV files to a new YOLO dataset without modifying originals."""
 
-DATASET_DIR = r"C:\arpan\project2\dataset" 
-SPLIT_RATIOS = (0.7, 0.2, 0.1) 
+import argparse
+import csv
+from pathlib import Path
+import random
 
-CLASS_NAMES = [
-    "A10", "A400M", "AG600", "AH64", "AV8B", "An124", "An22", "An225", "An72", "B1", "B2", "B21", "B52", "Be200",
-    "C130", "C17", "C2", "C390", "C5", "CH47", "CL415", "E2", "E7", "EF2000", "F117", "F14", "F15", "F16", "F18",
-    "F22", "F35", "F4", "H6", "J10", "J20", "J35", "JAS39", "JF17", "JH7", "KAAN", "KC135", "KF21", "KJ600", "Ka27",
-    "Ka52", "MQ9", "Mi24", "Mi26", "Mi28", "Mi8", "Mig29", "Mig31", "Mirage2000", "P3", "RQ4", "Rafale", "SR71",
-    "Su24", "Su25", "Su34", "Su57", "TB001", "TB2", "Tornado", "Tu160", "Tu22M", "Tu95", "U2", "UH60", "US2", "V22",
-    "Vulcan", "WZ7", "XB70", "Y20", "YF23", "Z19"
-]
-CLASS_MAP = {name: idx for idx, name in enumerate(CLASS_NAMES)}
+if __package__:
+    from .common import IMAGE_TYPES, class_id, image_size
+    from .dataset import write_dataset
+else:
+    from common import IMAGE_TYPES, class_id, image_size
+    from dataset import write_dataset
 
-for split in ['train', 'val', 'test']:
-    os.makedirs(os.path.join(DATASET_DIR, split, 'images'), exist_ok=True)
-    os.makedirs(os.path.join(DATASET_DIR, split, 'labels'), exist_ok=True)
-
-images = sorted([f for f in os.listdir(DATASET_DIR) if f.lower().endswith(('.jpg', '.jpeg', '.png'))])
-csv_files = sorted([f for f in os.listdir(DATASET_DIR) if f.lower().endswith('.csv')])
-
-data = [(img, os.path.splitext(img)[0] + ".csv") for img in images if os.path.splitext(img)[0] + ".csv" in csv_files]
-
-# Split dataset
-train, temp = train_test_split(data, test_size=(1 - SPLIT_RATIOS[0]), random_state=42)
-val, test = train_test_split(temp, test_size=SPLIT_RATIOS[2] / (SPLIT_RATIOS[1] + SPLIT_RATIOS[2]), random_state=42)
 
 def convert_csv_to_yolo(csv_path, img_width, img_height):
-    df = pd.read_csv(csv_path)
-    label_txt = ""
+    lines = []
+    with Path(csv_path).open(encoding="utf-8-sig", newline="") as stream:
+        for number, row in enumerate(csv.DictReader(stream), 2):
+            try:
+                if (int(row["width"]), int(row["height"])) != (img_width, img_height):
+                    raise ValueError("CSV dimensions disagree with image")
+                category = class_id(row["class"] or "")
+                x1, y1, x2, y2 = (float(row[k]) for k in ("xmin", "ymin", "xmax", "ymax"))
+                if not (0 <= x1 < x2 <= img_width and 0 <= y1 < y2 <= img_height):
+                    raise ValueError("Invalid or out-of-bounds box")
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"{csv_path}, row {number}: {error}") from error
+            values = ((x1 + x2) / (2 * img_width), (y1 + y2) / (2 * img_height),
+                      (x2 - x1) / img_width, (y2 - y1) / img_height)
+            lines.append(f"{category} " + " ".join(f"{v:.10g}" for v in values))
+    if not lines:
+        raise ValueError(f"No annotations in {csv_path}")
+    return "\n".join(lines) + "\n"
 
-    for _, row in df.iterrows():
-        cls_name = row['class']
-        if cls_name not in CLASS_MAP:
-            continue 
 
-        cls_id = CLASS_MAP[cls_name]
-        xmin, ymin, xmax, ymax = row['xmin'], row['ymin'], row['xmax'], row['ymax']
-        x_center = (xmin + xmax) / (2 * img_width)
-        y_center = (ymin + ymax) / (2 * img_height)
-        bbox_width = (xmax - xmin) / img_width
-        bbox_height = (ymax - ymin) / img_height
+def examples(source, seed):
+    images, labels = {}, {}
+    for path in sorted(source.iterdir()):
+        ext = path.suffix.lower()
+        if not path.is_file() or ext not in IMAGE_TYPES | {".csv"}:
+            continue
+        files = labels if ext == ".csv" else images
+        key = path.stem.casefold()
+        if key in files:
+            raise ValueError(f"Duplicate input stem: {path.name}")
+        files[key] = path
+    if images.keys() != labels.keys():
+        missing = sorted(images.keys() ^ labels.keys())
+        raise ValueError(f"Unpaired images or annotations: {missing[:5]}")
+    keys = sorted(images)
+    if len(keys) < 3:
+        raise ValueError("At least three labeled images are needed for three splits.")
+    random.Random(seed).shuffle(keys)
+    test_count = max(1, round(len(keys) * 0.1))
+    val_count = max(1, round(len(keys) * 0.2))
+    for index, key in enumerate(keys):
+        if index < test_count:
+            split = "test"
+        elif index < test_count + val_count:
+            split = "val"
+        else:
+            split = "train"
+        image = images[key]
+        label = convert_csv_to_yolo(labels[key], *image_size(image))
+        yield split, image, image.name, label
 
-        label_txt += f"{cls_id} {x_center:.6f} {y_center:.6f} {bbox_width:.6f} {bbox_height:.6f}\n"
 
-    return label_txt
+def convert(source, destination, seed=42):
+    source = Path(source).resolve()
+    return write_dataset(source, destination, examples(source, seed))
 
-def process_dataset(subset, subset_name):
-    for img_file, csv_file in subset:
-        img_path = os.path.join(DATASET_DIR, img_file)
-        csv_path = os.path.join(DATASET_DIR, csv_file)
 
-        if not os.path.exists(img_path) or not os.path.exists(csv_path):
-            continue  
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+    try:
+        print(convert(args.source, args.destination, args.seed))
+    except (OSError, ValueError, csv.Error) as error:
+        parser.error(str(error))
 
-        try:
-            df = pd.read_csv(csv_path)
-            if df.empty:
-                df = None 
-                continue  
-            
-            img_width, img_height = df.iloc[0]['width'], df.iloc[0]['height']
-            
-            label_txt = convert_csv_to_yolo(csv_path, img_width, img_height)
-            label_filename = os.path.splitext(img_file)[0] + ".txt"
 
-            shutil.move(img_path, os.path.join(DATASET_DIR, subset_name, "images", img_file))
-
-            label_path = os.path.join(DATASET_DIR, subset_name, "labels", label_filename)
-            with open(label_path, "w") as f:
-                f.write(label_txt)
-
-            df = None  
-            os.remove(csv_path)
-
-        except Exception as e:
-            print(f"Error processing {csv_path}: {e}")
-
-process_dataset(train, "train")
-process_dataset(val, "val")
-process_dataset(test, "test")
-
-print("Dataset successfully converted and rearranged!")
+if __name__ == "__main__":
+    main()

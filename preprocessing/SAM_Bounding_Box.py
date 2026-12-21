@@ -1,73 +1,77 @@
-import os
-import cv2
-import torch
+"""Export unclassified SAM proposals for human review without touching YOLO labels."""
+
+import argparse
+import json
+from pathlib import Path
+
 import numpy as np
-from segment_anything import SamPredictor, sam_model_registry
-from ultralytics import YOLO
-from glob import glob
+from PIL import Image
 
-DATASET_DIR = "/kaggle/working/dataset"
-SAM_CHECKPOINT = "/kaggle/working/sam_vit_h.pth" 
-MODEL_TYPE = "vit_h" 
+if __package__:
+    from .common import IMAGE_TYPES, new_output
+else:
+    from common import IMAGE_TYPES, new_output
 
-device = "cuda" if torch.cuda.is_available() else "cpu"
-sam = sam_model_registry[MODEL_TYPE](checkpoint=SAM_CHECKPOINT).to(device)
-predictor = SamPredictor(sam)
 
 def get_yolo_bbox(mask):
-    """Convert SAM mask to YOLO format bounding box"""
-    y_indices, x_indices = np.where(mask > 0) 
-    if len(y_indices) == 0 or len(x_indices) == 0:
-        return None  
-    
-    x_min, x_max = x_indices.min(), x_indices.max()
-    y_min, y_max = y_indices.min(), y_indices.max()
+    """Return pixel center and size, including single-pixel masks."""
+    y, x = np.nonzero(mask)
+    if not len(x):
+        return None
+    left, top, right, bottom = x.min(), y.min(), x.max() + 1, y.max() + 1
+    return (left + right) / 2, (top + bottom) / 2, right - left, bottom - top
 
-    cx = (x_min + x_max) / 2
-    cy = (y_min + y_max) / 2
-    w = x_max - x_min
-    h = y_max - y_min
-    
-    return cx, cy, w, h
 
-def process_split(split_name):
-    """Process train, valid, or test splits"""
-    images_path = os.path.join(DATASET_DIR, split_name, "images")
-    labels_path = os.path.join(DATASET_DIR, split_name, "labels")
+def export_proposals(dataset, destination, predictor):
+    dataset = Path(dataset).resolve()
+    images = dataset / "train" / "images"
+    labels = dataset / "train" / "labels"
+    processed = 0
+    with new_output(dataset, destination) as output:
+        for path in sorted(images.iterdir()):
+            if not path.is_file() or path.suffix.lower() not in IMAGE_TYPES:
+                continue
+            if (labels / f"{path.stem}.txt").exists():
+                continue
+            with Image.open(path) as image:
+                rgb = np.asarray(image.convert("RGB"))
+            height, width = rgb.shape[:2]
+            predictor.set_image(rgb)
+            masks, scores, _ = predictor.predict(multimask_output=True)
+            proposals = []
+            for mask, score in zip(masks, scores, strict=True):
+                box = get_yolo_bbox(mask)
+                if box is not None:
+                    normalized = np.asarray(box) / [width, height, width, height]
+                    proposals.append({"xywh": normalized.tolist(), "mask_score": float(score)})
+            record = {"source": path.relative_to(dataset).as_posix(), "proposals": proposals}
+            (output / f"{path.name}.json").write_text(
+                json.dumps(record, allow_nan=False, indent=2), encoding="utf-8"
+            )
+            processed += 1
+        if not processed:
+            raise ValueError("No unlabeled images found in train/images.")
+    return processed
 
-    os.makedirs(labels_path, exist_ok=True)
 
-    image_files = glob(os.path.join(images_path, "*.jpg")) + glob(os.path.join(images_path, "*.png"))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--checkpoint", type=Path, required=True, help="Local SAM ViT-H weights")
+    args = parser.parse_args()
+    if not args.checkpoint.is_file():
+        parser.error("Provide a local SAM ViT-H checkpoint.")
+    try:
+        import torch
+        from segment_anything import SamPredictor, sam_model_registry
+        model = sam_model_registry["vit_h"](checkpoint=str(args.checkpoint))
+        model.to("cuda" if torch.cuda.is_available() else "cpu")
+        count = export_proposals(args.dataset, args.destination, SamPredictor(model))
+        print(f"Exported proposals for {count} training images. Review before labeling.")
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        parser.error(str(error))
 
-    for image_file in image_files:
-        img = cv2.imread(image_file)
-        img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        predictor.set_image(img_rgb)
 
-        masks, _, _ = predictor.predict(point_coords=None, point_labels=None, multimask_output=True)
-        
-        label_file = os.path.join(labels_path, os.path.basename(image_file).replace(".jpg", ".txt").replace(".png", ".txt"))
-
-        if os.path.exists(label_file):
-            os.remove(label_file)
-
-        with open(label_file, "w") as f:
-            for mask in masks:
-                bbox = get_yolo_bbox(mask)
-                if bbox:
-                    cx, cy, w, h = bbox
-                    cx /= img.shape[1] 
-                    cy /= img.shape[0] 
-                    w /= img.shape[1] 
-                    h /= img.shape[0] 
-
-                    class_id = 0 
-                    f.write(f"{class_id} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}\n")
-
-        print(f"Processed {image_file}")
-
-for split in ["train", "valid", "test"]:
-    print(f"Processing {split} set...")
-    process_split(split)
-    
-print("✅ SAM segmentation complete! YOLO labels updated.")
+if __name__ == "__main__":
+    main()

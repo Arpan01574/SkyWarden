@@ -1,35 +1,43 @@
-import os
-import shutil
+"""Copy pre-split class folders into a fresh YOLO dataset with full-image boxes."""
 
-cropped_dataset = r"C:\arpan\project2\crop_classification"
-splits = ["train", "val", "test"]
+import argparse
+from pathlib import Path
 
-aircraft_classes = {name: idx for idx, name in enumerate(sorted(os.listdir(os.path.join(cropped_dataset, "train"))))}
+if __package__:
+    from .common import IMAGE_TYPES, SPLITS, class_id, image_size
+    from .dataset import write_dataset
+else:
+    from common import IMAGE_TYPES, SPLITS, class_id, image_size
+    from dataset import write_dataset
 
-for split in splits:
-    split_path = os.path.join(cropped_dataset, split)
-    images_path = os.path.join(split_path, "images")
-    labels_path = os.path.join(split_path, "labels")
 
-    os.makedirs(images_path, exist_ok=True)
-    os.makedirs(labels_path, exist_ok=True)
+def examples(source):
+    for split in SPLITS:
+        for folder in sorted((source / split).iterdir()):
+            if not folder.is_dir():
+                continue
+            category = class_id(folder.name)
+            for image in sorted(folder.iterdir()):
+                if image.is_file() and image.suffix.lower() in IMAGE_TYPES:
+                    image_size(image)
+                    yield split, image, f"{folder.name}__{image.name}", f"{category} 0.5 0.5 1 1\n"
 
-    for aircraft_model in aircraft_classes:
-        model_path = os.path.join(split_path, aircraft_model)
-        if not os.path.isdir(model_path):
-            continue
 
-        for img_file in os.listdir(model_path):
-            if img_file.endswith((".jpg", ".png", ".jpeg")):
-                old_img_path = os.path.join(model_path, img_file)
-                new_img_path = os.path.join(images_path, img_file)
-                shutil.move(old_img_path, new_img_path)
+def convert(source, destination):
+    source = Path(source).resolve()
+    return write_dataset(source, destination, examples(source))
 
-                class_id = aircraft_classes[aircraft_model]
-                label_file = os.path.join(labels_path, img_file.rsplit(".", 1)[0] + ".txt")
-                with open(label_file, "w") as f:
-                    f.write(f"{class_id} 0.5 0.5 1.0 1.0\n") 
 
-        shutil.rmtree(model_path)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    try:
+        print(convert(args.source, args.destination))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
 
-print("✅ Cropped dataset restructured successfully!")
+
+if __name__ == "__main__":
+    main()
