@@ -13,7 +13,9 @@ opencv-python==5.0.0.93
 numpy==2.5.4
 pillow==12.3.0
 
-# Interface and configuration
+# The upload flow, mobile styles and AppTest fixtures share this Streamlit version.
 streamlit==1.66.0
+
+# Local environment settings and dataset manifests
 python-dotenv==1.2.4
 PyYAML==6.0.3

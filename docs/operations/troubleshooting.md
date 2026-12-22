@@ -17,6 +17,7 @@
 | Box preview only | The second stage could not complete. Restore the SAM checkpoint or resolve the server error before using the segmented image or binary mask. |
 | Different pixel coordinates | Use the oriented dimensions below the photo. The app limits the long edge to 2,048 pixels. The browser scales previews independently. |
 | Rejected upload | Use a valid JPEG, PNG, BMP or TIFF of at most 20 MB, 20 megapixels and 8,192 pixels per side. |
+| **+** clears the first photo and the second never appears | Try [the two sample photos](deployment.md#verify-a-deployment) in a fresh session. If this only happens on Community Cloud after an update, confirm the deployed branch and [reboot the app](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/reboot-your-app) to reload the Python modules. A reboot interrupts active sessions. |
 | Port in use | Start with `python -m streamlit run app.py --server.port 8502`. |
 | Conversion stopped | Check for missing pairs, invalid dimensions, unknown classes, duplicate images across splits and existing outputs. Pick a new destination outside the source tree. |
 
