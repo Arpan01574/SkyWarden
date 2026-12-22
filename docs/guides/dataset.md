@@ -6,7 +6,7 @@ Use Python 3.13 from the repository root with `python -m pip install -r requirem
 
 SkyWarden uses the [77 labels](#aircraft-class-ids) stored in the [bundled detector](../../models/best.pt). The [Kaggle dataset](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data) describes 114 types in version 105. The additional 37 types are outside this checkpoint’s output vocabulary. Its class IDs belong to the checkpoint and cannot be replaced by row numbers from the larger catalog.
 
-The original projects cite this dataset. The original training split manifest is unavailable.
+The [earlier SkyWarden README](https://github.com/Arpan01574/SkyWarden/blob/c49337dbf2f958597d9da355f011c7180f22cac0/README.md) names this dataset. The original training split manifest is unavailable, so the exact training images cannot be verified from this checkout.
 
 | Evidence | What it establishes |
 | --- | --- |
@@ -125,7 +125,7 @@ Read down each column. IDs start at zero and follow [`CLASS_NAMES`](../../data/c
 
 ## Friend and enemy categories
 
-The project defines two disjoint groups in [`data/common.py`](../../data/common.py). The detector predicts a type. Then `allegiance()` maps that type to `Friend` or `Enemy` and falls back to `Unknown` for an unrecognized label. These are display rules inherited from the reference apps. They carry no evidence about an aircraft’s operator or intent. The alias `FA18` normalizes to `F18` (ID 28, `Friend`).
+The detector predicts a type. The [lookup in `data/common.py`](../../data/common.py) maps it to `Friend` or `Enemy` and falls back to `Unknown` for an unrecognized label. The two groups come from [SkyWarden’s original class lists](https://github.com/Arpan01574/SkyWarden/blob/ae0654212a753282fcd31c664944fca2995914dd/app.py). The alias `FA18` normalizes to `F18` (ID 28, `Friend`). These display rules cannot establish who operates an aircraft or its intent.
 
 | Category | Count | Aircraft types |
 | --- | ---: | --- |

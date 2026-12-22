@@ -88,8 +88,7 @@ CLASS_NAMES = [
 ]
 CLASS_MAP = {name: idx for idx, name in enumerate(CLASS_NAMES)}
 
-# Exact Friend/Enemy partition matching the reference Guardians-of-Skies / SkyWarden apps.
-# Note: "FA18" in the reference lists is normalized to "F18" (class ID 28) via normalize_class_name.
+# Display categories for the 77 checkpoint labels. FA18 is an alias for F18.
 FRIEND_CLASSES = (
     "A10",
     "AG600",
@@ -171,7 +170,6 @@ ENEMY_CLASSES = (
     "V22",
     "XB70",
 )
-ALLEGIANCE_NAMES = ("Friend", "Enemy")
 ALLEGIANCE_MAP = {name: "Friend" for name in FRIEND_CLASSES} | {
     name: "Enemy" for name in ENEMY_CLASSES
 }

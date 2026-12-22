@@ -14,6 +14,16 @@ EXPORTS = ROOT / "docs" / "assets" / "exports"
 
 
 class DemoTests(unittest.TestCase):
+    def test_product_tour_panels_match(self):
+        screenshots = ROOT / "docs" / "assets" / "screenshots"
+        with (
+            Image.open(screenshots / "explorer.png") as friend,
+            Image.open(screenshots / "enemy.png") as enemy,
+        ):
+            self.assertEqual(friend.size, enemy.size)
+            friend.verify()
+            enemy.verify()
+
     def test_examples_use_current_fields_and_class_mapping(self):
         fields = next(csv.reader(export_csv([], (1, 1), []).splitlines()))
         for folder in (EXPORTS, EXPORTS / "enemy", EXPORTS / "paired"):

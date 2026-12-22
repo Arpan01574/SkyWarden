@@ -40,7 +40,7 @@ The [verification workflow](../../.github/workflows/verify.yml) checks dependenc
 
 1. Open the deployed app while signed out. The uploader should start empty.
 2. Upload [be200.jpg](../../samples/be200.jpg). Wait for **SAM masks ready**. Check the green Friend label, the score and the [three downloads](../guides/walkthrough.md#recorded-results).
-3. Clear the upload and choose [us2.jpg](../../samples/us2.jpg). Check the red Enemy warning. Raise **Minimum score** to 95%, verify that the alert and exports disappear, then restore 25%.
+3. Use **+** to replace the photo with [us2.jpg](../../samples/us2.jpg). Check the red Enemy warning. Raise **Minimum score** to 95%, verify that the alert and exports disappear, then restore 25%.
 4. Try [paired.png](../../samples/paired.png). Look for one box of each color and a red summary. At 80%, only the red box should remain. Open **Explore mask coverage** to confirm the table also changes.
 5. Clear and reselect a file. Repeat on a narrow screen. If a rejected replacement leaves the old results on screen or SAM never completes, see [troubleshooting](troubleshooting.md).
 

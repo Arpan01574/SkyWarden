@@ -49,7 +49,7 @@ YOLO predicts an aircraft type and a score. SkyWarden looks up the type in a [fi
 | [![The app shows one green An72 prediction and a Friend badge](docs/assets/screenshots/explorer.png)](docs/assets/screenshots/explorer.png) | [![The red U2 overlay and Enemy warning in the results panel](docs/assets/screenshots/enemy.png)](docs/assets/screenshots/enemy.png) |
 | [An72 · Friend · 89.5%](docs/assets/exports/skywarden.csv) | [U2 · Enemy · 86.7%](docs/assets/exports/enemy/skywarden.csv) |
 
-The sample filenames differ from the predicted labels. Neither sample has a verified annotation. The model reads the pixels and ignores the filename.
+Use **+** to switch photos or **×** to clear the upload. The sample filenames differ from the predicted labels. Neither sample has a verified annotation. The model reads the pixels and ignores the filename.
 
 ### Try two labels in one frame
 

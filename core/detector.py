@@ -94,7 +94,6 @@ def predict(image, path, modified_ns, size):
                     label,
                     float(box.conf.item()),
                     tuple(round(v) for v in box.xyxy[0].tolist()),
-                    classify_allegiance(label),
                 )
             )
     return sorted(

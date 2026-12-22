@@ -139,7 +139,7 @@ def combine_masks(image, segments, boxes=None):
         grouped[status] = layer if grouped[status] is None else ImageChops.lighter(grouped[status], layer)
 
     overlay = image.copy()
-    # Composite Enemy last so overlapping masks never conceal a hostile aircraft.
+    # Render the red category last to match the banner's display priority.
     for status in ("Friend", "Unknown", "Enemy"):
         layer = grouped[status]
         if layer is not None:

@@ -14,25 +14,22 @@ from .session import prediction, segment_photo
 ASSETS = Path(__file__).resolve().parent / "assets"
 
 
-def on_upload_change(key):
+def on_upload_change():
     # A rejected replacement must not leave the previous photo or exports in the session.
     for name in ("prediction", "segments", "download_failed"):
         st.session_state.pop(name, None)
-    if st.session_state[key] is None:
-        # Remount the browser file input so selecting the same photo fires a new change.
-        st.session_state.upload_number = st.session_state.get("upload_number", 0) + 1
 
 
 def upload_photo():
-    key = f"photo_upload_{st.session_state.get('upload_number', 0)}"
+    # Replacing a photo can emit an empty value before the next file arrives.
+    # Keep the same widget mounted so the pending upload reaches this session.
     upload = st.file_uploader(
         "Upload an aircraft photo",
         type=["jpg", "jpeg", "png", "bmp", "tif", "tiff"],
         max_upload_size=MAX_MB,
         help="One photo at a time. Up to 20 megapixels and 8,192 pixels per side.",
-        key=key,
+        key="photo_upload",
         on_change=on_upload_change,
-        args=(key,),
     )
     if upload is None:
         st.caption("Photos are processed in memory. For private images, run SkyWarden locally.")

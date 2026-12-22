@@ -145,12 +145,26 @@ class AppTests(unittest.TestCase):
     def test_clear_and_reupload_same_file(self):
         with patch.object(detector, "predict", return_value=[]) as predict:
             app = self.upload(self.start())
-            key = app.file_uploader[0].key
             app.file_uploader[0].set_value(None).run()
-            self.assertNotEqual(key, app.file_uploader[0].key)
             self.assertNotIn("prediction", app.session_state)
             self.upload(app)
             self.assertEqual(predict.call_count, 2)
+
+    def test_replacement_survives_empty_upload_event(self):
+        first = detector.Detection("An72", 0.9, (2, 2, 90, 80))
+        second = detector.Detection("U2", 0.8, (3, 4, 95, 85))
+        with patch.object(detector, "predict", side_effect=[[first], [second]]):
+            app = self.upload(self.start(), "be200.jpg")
+            upload_id = app.file_uploader[0].id
+            self.assertTrue(app.success)
+            app.file_uploader[0].set_value(None).run()
+            self.assertFalse(app.get("download_button"))
+            self.assertFalse(app.success)
+            # The browser sends the replacement to the original widget ID.
+            self.assertEqual(app.file_uploader[0].id, upload_id)
+            self.upload(app, "us2.jpg")
+            self.assertIn("enemy aircraft detected", app.error[0].value.lower())
+            self.assertEqual(app.session_state["prediction"][2], [second])
 
     def test_renaming_an_upload_preserves_the_result(self):
         box = detector.Detection("F16", 0.93, (4, 8, 53, 72))

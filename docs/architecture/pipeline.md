@@ -59,7 +59,7 @@ The CSV always includes `id`, `type`, `allegiance`, `score`, `left`, `top`, `rig
 
 The [session module](../../interface/session.py) and detector cache each model separately by checkpoint path and file metadata. A lock protects each shared model during inference. The SAM predictor and its image embedding belong to a single call.
 
-The uploader starts empty. Each session retains predictions for one photo at a time. Replacing or removing the upload clears the previous prediction and masks before validation. Removing the file also resets the picker so the same photo can be selected again. Changing the view or score reuses those results.
+The uploader starts empty. Each session retains predictions for one photo at a time. Replacing or removing the upload clears the previous prediction and masks before validation. A replacement can send an empty value while the next file is still uploading. The widget keeps the same key so that file reaches the current session. Changing the view or minimum score reuses the current results.
 
 A new photo runs YOLO at the 25% floor. Once a box is visible, SAM encodes the photo once and processes each candidate box in order. Moving the slider can then reveal cached masks without repeating inference.
 

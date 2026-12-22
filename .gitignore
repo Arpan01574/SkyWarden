@@ -4,12 +4,20 @@
 .streamlit/*
 !.streamlit/config.toml
 .vscode/
+.idea/
 
 # Python environments and caches
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+/build/
+/dist/
 .ipynb_checkpoints/
 venv/
 .venv/
@@ -29,9 +37,13 @@ test_aircraft_images/
 /datasets/
 /runs/
 /Ultralytics/
+/.local-tools/
+/tmp/
+/scratch/
 
 # Local scripts, logs and operating system files
 .DS_Store
 Thumbs.db
 *.bat
 *.log
+*.tmp
