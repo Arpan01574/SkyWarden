@@ -44,10 +44,24 @@ YOLO predicts an aircraft type and a score. SkyWarden looks up the type in a [fi
 
 **Friend and Enemy are demonstration labels.** A photograph cannot establish who operates the aircraft, its intent or whether a situation is safe. Even a high-scoring prediction can be wrong.
 
-| [Green result · be200.jpg](samples/be200.jpg) | [Red warning · us2.jpg](samples/us2.jpg) |
-| :---: | :---: |
-| [![The app shows one green An72 prediction and a Friend badge](docs/assets/screenshots/explorer.png)](docs/assets/screenshots/explorer.png) | [![The red U2 overlay and Enemy warning in the results panel](docs/assets/screenshots/enemy.png)](docs/assets/screenshots/enemy.png) |
-| [An72 · Friend · 89.5%](docs/assets/exports/skywarden.csv) | [U2 · Enemy · 86.7%](docs/assets/exports/enemy/skywarden.csv) |
+<table>
+  <thead>
+    <tr>
+      <th width="50%" align="center"><a href="samples/be200.jpg">Green result · be200.jpg</a></th>
+      <th width="50%" align="center"><a href="samples/us2.jpg">Red warning · us2.jpg</a></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center"><a href="docs/assets/screenshots/explorer.png"><img src="docs/assets/screenshots/explorer.png" alt="Green An72 overlay and Friend badge in the results panel"></a></td>
+      <td align="center"><a href="docs/assets/screenshots/enemy.png"><img src="docs/assets/screenshots/enemy.png" alt="Red U2 overlay and Enemy warning in the results panel"></a></td>
+    </tr>
+    <tr>
+      <td align="center"><a href="docs/assets/exports/skywarden.csv">An72 · Friend · 89.5%</a></td>
+      <td align="center"><a href="docs/assets/exports/enemy/skywarden.csv">U2 · Enemy · 86.7%</a></td>
+    </tr>
+  </tbody>
+</table>
 
 Use **+** to switch photos or **×** to clear the upload. The sample filenames differ from the predicted labels. Neither sample has a verified annotation. The model reads the pixels and ignores the filename.
 

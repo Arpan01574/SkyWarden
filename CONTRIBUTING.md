@@ -22,7 +22,7 @@ Protect human labels and split boundaries. Keep saved validation metrics, new te
 
 ## Documentation and demo files
 
-Follow the [recording and release checklist](docs/operations/deployment.md#replace-the-recording). Use the same MP4 for the README attachment and chapter player. Capture both [product tour](README.md#product-tour) panels at the same browser width, from the view selector through **Box coordinates**. Leave the page header and uploader outside both images.
+Follow the [recording and release checklist](docs/operations/deployment.md#replace-the-recording). Use the same MP4 for the README attachment and chapter player. Capture both [product tour](README.md#product-tour) panels at the same browser width, from the view selector through **Box coordinates**. Leave the page header and uploader outside both images. Keep each table column at 50% so GitHub displays the panels at the same height even when the captions differ in length.
 
 Save overlays, binary masks and CSV rows from the current app. The [demo tests](tests/test_demo.py) check screenshot dimensions, export fields, type mapping and mask counts. Keep the three download sets separate. The app uses the same filenames for each input.
 
