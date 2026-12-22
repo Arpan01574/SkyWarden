@@ -22,7 +22,25 @@
     padding:14px 15px 7px; background:linear-gradient(108deg,#E6F8F6,#F1F6FE);
     border:1px solid #CBEAE9; border-radius:12px;
   }
-  .st-key-results [data-testid="stProgress"] p {color:#103956; font-size:17px}
+  .st-key-results [data-testid="stProgress"] p {color:#103956; font-size:16px}
+  [class*="st-key-det-friend-"] [data-testid="stProgress"] {
+    background:linear-gradient(108deg,#ECFDF5,#F0FDF4);
+    border-color:#BBF7D0;
+  }
+  [class*="st-key-det-friend-"] [data-testid="stProgress"] p {color:#14532D}
+  [class*="st-key-det-friend-"] [role="progressbar"] > div {background-color:#16A34A}
+  [class*="st-key-det-enemy-"] [data-testid="stProgress"] {
+    background:linear-gradient(108deg,#FEF2F2,#FFF5F5);
+    border-color:#FECACA;
+  }
+  [class*="st-key-det-enemy-"] [data-testid="stProgress"] p {color:#7F1D1D}
+  [class*="st-key-det-enemy-"] [role="progressbar"] > div {background-color:#DC2626}
+  [class*="st-key-det-unknown-"] [data-testid="stProgress"] {
+    background:linear-gradient(108deg,#F8FAFC,#F1F5F9);
+    border-color:#CBD5E1;
+  }
+  [class*="st-key-det-unknown-"] [data-testid="stProgress"] p {color:#334155}
+  [class*="st-key-det-unknown-"] [role="progressbar"] > div {background-color:#64748B}
   .st-key-photo img {max-height:clamp(385px,56vh,560px); object-fit:contain; border-radius:12px}
   .st-key-photo [data-testid="stImage"] {background:#eaf1f7; border-radius:12px}
   .st-key-photo img, .st-key-results [role="progressbar"] {animation:appear .38s ease-out}
@@ -38,8 +56,8 @@
 <header class="sk-hero">
   <div class="sk-brand">
     <img src="{mark}" alt="">
-    <div><small>AIRCRAFT DETECTION</small><h1>SkyWarden</h1></div>
+    <div><small>AIRCRAFT DETECTION &amp; ALLEGIANCE</small><h1>SkyWarden</h1></div>
   </div>
-  <p>Compare aircraft photos with predictions across 77 aircraft types.</p>
+  <p>Identify aircraft types, classify Friend or Enemy, trace outlines with SAM and measure frame coverage.</p>
   <img class="sk-route" src="{flight}" alt="">
 </header>

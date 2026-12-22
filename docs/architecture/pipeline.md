@@ -8,19 +8,33 @@ SkyWarden uses the same oriented RGB image for the detector, mask prompts, expor
 
 | Stage | Implementation | Contract |
 |---|---|---|
-| Decode | [detector.py](../../skywarden/detector.py) | Check the payload and dimensions, apply EXIF orientation, scale 16-bit grayscale, convert to RGB and limit the long edge to 2,048 pixels. |
-| Detect | [weights.py](../../skywarden/weights.py) · [detector.py](../../skywarden/detector.py) | Check the detection task and ordered labels. YOLO returns a type, score and pixel bounds per detection. Discard degenerate boxes and sort by score. |
-| Segment | [segmentation.py](../../skywarden/segmentation.py) | Set the RGB image once on a fresh `SamPredictor`. Pass each box as `[left, top, right, bottom]` in pixels. Request a single mask per prompt. |
-| Filter | [workspace.py](../../skywarden/ui/workspace.py) | Apply the same minimum score to each detection and its corresponding mask. Because detections are sorted by score, each visible box retains its matching mask. |
-| Measure and export | [render.py](../../skywarden/render.py) · [workspace.py](../../skywarden/ui/workspace.py) | Overlay the union of visible masks in teal, number the boxes and export their per-object measurements. |
+| Decode | [detector.py](../../core/detector.py) | Check the payload and dimensions, apply EXIF orientation, scale 16-bit grayscale, convert to RGB and limit the long edge to 2,048 pixels. |
+| Detect | [weights.py](../../core/weights.py) · [detector.py](../../core/detector.py) | Check the detection task and ordered labels. YOLO returns a type, score and pixel bounds per detection. Discard degenerate boxes and sort by score. |
+| Classify allegiance | [common.py](../../data/common.py) · [detector.py](../../core/detector.py) | Map each predicted aircraft type to **Friend** (42 types), **Enemy** (35 types) or **Unknown**. `FA18` normalizes to `F18`. |
+| Segment | [segmentation.py](../../core/segmentation.py) | Set the RGB image once on a fresh `SamPredictor`. Pass each box as `[left, top, right, bottom]` in pixels. Request a single mask per prompt. |
+| Filter | [workspace.py](../../interface/workspace.py) | Apply the same minimum score to each detection, its allegiance alert/counts and its corresponding mask. Because detections are sorted by score, each visible box retains its matching mask. |
+| Measure and export | [render.py](../../core/render.py) · [workspace.py](../../interface/workspace.py) | Tint visible masks and draw labeled boxes by allegiance (green = Friend, red = Enemy with priority over overlaps, slate = Unknown), show status alerts and export per-object measurements. |
 
-The detector handles type prediction. The [SAM predictor](https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/predictor.py) handles the outline. SAM has no role in selecting an aircraft type.
+The [SAM predictor](https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/predictor.py) takes the detection rectangle as a prompt. It receives no Friend or Enemy label. The renderer applies color after segmentation.
 
-### CPU memory use
+## How the alert changes
 
-On CPU, [global attention](../../skywarden/sam_cpu.py) processes one head at a time. Each head still attends to all image tokens using the checkpoint's projections and relative positions. SAM's windowed blocks and CUDA path use the original implementation. The [regression test](../../tests/test_segmentation.py) compares the CPU output with SAM's attention on the same input and weights.
+YOLO predicts one of [77 types](../guides/dataset.md#aircraft-class-ids). A [fixed lookup](../guides/dataset.md#friend-and-enemy-categories) assigns a display category to each type. The alert summarizes **only boxes at or above the current score**.
 
-### Why a mask may be unavailable
+| Visible detections | Result |
+| --- | --- |
+| At least one Enemy | The red warning lists the counts for every category present, including any Friend boxes. |
+| Unknown and no Enemy | The app displays an unclassified warning. Unknown is a fallback for unmapped names. All 77 shipped labels have a category. |
+| Friend only | The green banner summarizes the visible Friend boxes. |
+| None | The app explains whether the slider hid all boxes or the detector returned none at 25%. It hides the exports. |
+
+The panel shows up to five score bars. Counts, the overlay, the coverage table and the CSV include every visible detection. Raising the cutoff removes lower-scoring rows and their masks together. See the [two-photo example](../guides/walkthrough.md#recorded-results) for the change from two visible detections to one.
+
+## CPU memory use
+
+On CPU, [global attention](../../core/sam_cpu.py) processes one head at a time. Each head still attends to all image tokens using the checkpoint's projections and relative positions. SAM's windowed blocks and CUDA path use the original implementation. The [regression test](../../tests/test_segmentation.py) compares the CPU output with SAM's attention on the same input and weights.
+
+## Why a mask may be unavailable
 
 With no visible box there is no prompt. If the SAM checkpoint cannot load, a mask has the wrong dimensions or a prompt produces an empty mask, the app withholds segmented output for that photo. A labeled box preview and a detection-only CSV remain available for diagnosis. A rectangle never substitutes for a mask.
 
@@ -28,12 +42,12 @@ With no visible box there is no prompt. If the SAM checkpoint cannot load, a mas
 
 | File | Contents |
 |---|---|
-| [`skywarden.png`](../assets/exports/skywarden.png) | Oriented RGB image with visible outlines filled in teal and numbered boxes. |
+| [`skywarden.png`](../assets/exports/skywarden.png) | Oriented RGB image with visible outlines tinted and numbered boxes colored by allegiance (green = Friend, red = Enemy, slate = Unknown). |
 | [`skywarden-mask.png`](../assets/exports/skywarden-mask.png) | Single-channel PNG. White (255) marks the union of the selected masks and black (0) marks the background. |
 | [`skywarden.csv`](../assets/exports/skywarden.csv) | One row per visible box in display order. Coordinates use the top-left origin. `width_px` and `height_px` describe the image. |
 | `skywarden-boxes.png` | Diagnostic preview available when SAM cannot finish. |
 
-The CSV always includes `id`, `type`, `score`, `left`, `top`, `right`, `bottom`, `width_px` and `height_px`. When SAM completes, the last two fields are `sam_predicted_iou` and `mask_pixels`.
+The CSV always includes `id`, `type`, `allegiance`, `score`, `left`, `top`, `right`, `bottom`, `width_px` and `height_px`. When SAM completes, the last two fields are `sam_predicted_iou` and `mask_pixels`. The [single Enemy](../assets/exports/enemy/skywarden.csv) and [mixed](../assets/exports/paired/skywarden.csv) downloads use the same schema.
 
 - `score` is the YOLO detection score. The app displays it as a percentage.
 - `sam_predicted_iou` is SAM’s raw estimate of mask overlap. It can exceed 1. Measuring overlap requires a reference mask.
@@ -43,10 +57,14 @@ The CSV always includes `id`, `type`, `score`, `left`, `top`, `right`, `bottom`,
 
 ## Session boundaries
 
-The [session module](../../skywarden/ui/session.py) and the detector cache the two models separately by checkpoint path and file metadata. A lock protects each shared model during inference. The SAM predictor and its image embedding belong to a single call. The viewer's session retains predictions for one photo at a time. Changing the view or score reuses those results. Changing the image invalidates them. A new photo runs YOLO at the 25% floor. Once a box is visible, SAM encodes the photo once and processes each candidate box in order. Moving the slider can then reveal cached masks without repeating inference.
+The [session module](../../interface/session.py) and detector cache each model separately by checkpoint path and file metadata. A lock protects each shared model during inference. The SAM predictor and its image embedding belong to a single call.
+
+The uploader starts empty. Each session retains predictions for one photo at a time. Replacing or removing the upload clears the previous prediction and masks before validation. Removing the file also resets the picker so the same photo can be selected again. Changing the view or score reuses those results.
+
+A new photo runs YOLO at the 25% floor. Once a box is visible, SAM encodes the photo once and processes each candidate box in order. Moving the slider can then reveal cached masks without repeating inference.
 
 ## Training and evidence
 
-The [converters](../../skywarden/data/) publish a new dataset only after all three splits and the manifest are complete. The separate [proposal tool](../../skywarden/data/proposals.py) uses [automatic mask generation](https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/automatic_mask_generator.py) on unlabeled training images. A person must inspect these candidates and assign classes before training.
+The [converters](../../data/) publish a new dataset only after all three splits and the manifest are complete. The separate [proposal tool](../../data/proposals.py) uses [automatic mask generation](https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/automatic_mask_generator.py) on unlabeled training images. A person must inspect these candidates and assign classes before training.
 
-The bundled detector records Ultralytics 8.3.73, a starting file named `best10.pt`, 20 epochs, 20 frozen layers, 640-pixel inputs and a batch size of 16. The original starting checkpoint and partition are unavailable. The [current training commands](../guides/dataset.md#training-commands) start new experiments. The [stored metrics](../../README.md#8-validation-results) describe the historical run.
+The bundled detector records Ultralytics 8.3.73, a starting file named `best10.pt`, 20 epochs, 20 frozen layers, 640-pixel inputs and a batch size of 16. The original starting checkpoint and partition are unavailable. The [current training commands](../guides/dataset.md#training-commands) start new experiments. The [stored metrics](../../README.md#validation-results) describe the historical run.

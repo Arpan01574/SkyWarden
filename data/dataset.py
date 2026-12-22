@@ -74,14 +74,14 @@ def check_dataset(path, *, evaluation=False):
     path = Path(path).resolve(strict=True)
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(config, dict) or config.get("names") != CLASS_NAMES:
-        raise ValueError("Expected the 77 classes in skywarden/data/common.py order.")
+        raise ValueError("Expected the 77 classes in data/common.py order.")
     if set(config) != {"names", *SPLITS} or path.suffix != ".yaml":
         raise ValueError("Use the local dataset.yaml produced by a converter.")
     standalone = config["train"] is None and config["val"] is None
     if standalone and not evaluation:
         raise ValueError("A test-only dataset cannot be used for training.")
     seen = {}
-    for split in (("test",) if standalone else SPLITS):
+    for split in ("test",) if standalone else SPLITS:
         if config[split] != f"{split}/images":
             raise ValueError(f"Expected {split}/images relative to dataset.yaml.")
         images = path.parent / split / "images"

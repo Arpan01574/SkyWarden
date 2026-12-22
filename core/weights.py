@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from .data.common import CLASS_NAMES
+from data.common import CLASS_NAMES
 
 
 def detector_from(weights):

@@ -1,0 +1,3 @@
+id,type,allegiance,score,left,top,right,bottom,width_px,height_px,sam_predicted_iou,mask_pixels
+1,U2,Enemy,0.97839,0,87,536,295,1090,362,0.948781,19392
+2,F16,Friend,0.644635,580,113,1031,356,1090,362,0.973235,40079

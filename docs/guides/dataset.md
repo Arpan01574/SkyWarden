@@ -2,9 +2,26 @@
 
 Use Python 3.13 from the repository root with `python -m pip install -r requirements.txt`. The [dataset on Kaggle](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data) is external. Keep backups and review the terms for the source data and weights.
 
+## Source and label provenance
+
+SkyWarden uses the [77 labels](#aircraft-class-ids) stored in the [bundled detector](../../models/best.pt). The [Kaggle dataset](https://www.kaggle.com/datasets/a2015003713/militaryaircraftdetectiondataset/data) describes 114 types in version 105. The additional 37 types are outside this checkpoint’s output vocabulary. Its class IDs belong to the checkpoint and cannot be replaced by row numbers from the larger catalog.
+
+The original projects cite this dataset. The original training split manifest is unavailable.
+
+| Evidence | What it establishes |
+| --- | --- |
+| Checkpoint metadata | Each detection includes a predicted type, a score and a bounding box. |
+| Sample photos | The [three source JPEGs](../../samples/) and [derived test sheet](../../samples/paired.png) have no paired ground-truth annotations. |
+
+For example, the [recorded photo](../../samples/be200.jpg) has a filename that suggests one type while the [saved prediction](../assets/exports/skywarden.csv) reports another. Neither the filename nor the model score establishes which is correct.
+
+The [two-photo test](walkthrough.md#recorded-results) places `us2.jpg` on the left and `f16.jpg` on the right. Each panel is 540 × 362 pixels with a 10-pixel divider. Keep this sheet with its sources when checking for related images. Its file digest differs from both inputs.
+
 ## Class IDs and full frames
 
-Use the names in the [aircraft class ID table](#aircraft-class-ids) for CSV labels and crop folders. The converters accept `FA18` as an alias for `F18` (ID 28) and reject unknown names.
+The 77 labels describe aircraft types. The data splits are for training, validation and testing.
+
+The [app export](../assets/exports/skywarden.csv) contains predictions in a different schema. Training requires reviewed annotations in the format below. Use the names in the [aircraft class ID table](#aircraft-class-ids) for CSV labels and crop folders. The converters accept `FA18` as an alias for `F18` (ID 28) and reject unknown names.
 
 Put each JPG, JPEG or PNG file beside one CSV with the same stem in a flat source folder. Use one row per object. For a 1920 × 1080 image named `frame.jpg`, a valid `frame.csv` is shown below.
 
@@ -16,7 +33,7 @@ frame.jpg,1920,1080,F16,480,270,1440,810
 This produces `27 0.5 0.5 0.5 0.5`. The four numbers after the type ID are the normalized center coordinates, width and height. Reversed, zero-area and out-of-bounds boxes are rejected. The CSV dimensions must match the decoded image. The file stem establishes the pair. If the CSV includes a filename, its stem must match. Use images with orientation baked into the pixels and matching labels.
 
 ```bash
-python -m skywarden.data.frames datasets/raw datasets/frames --seed 42
+python -m data.frames datasets/raw datasets/frames --seed 42
 ```
 
 Provide at least three distinct pairs. The converter shuffles sorted stems with the supplied seed, reserves roughly 20% for validation and 10% for testing, and keeps at least one example in each split. The remaining images go to training. The split does not stratify by type or group related scenes. Inspect the manifest for those issues before evaluating a model.
@@ -26,7 +43,7 @@ Provide at least three distinct pairs. The converter shuffles sorted stems with 
 Provide pre-split directories in the form `datasets/crops/train/F16/photo.png`. The three parent directories must be `train`, `val` and `test`, each with at least one image in a known class folder. Each crop receives a single full-image detection box. The converter prefixes filenames with their class folder to avoid collisions and preserves all source files.
 
 ```bash
-python -m skywarden.data.crops datasets/crops datasets/crop_boxes
+python -m data.crops datasets/crops datasets/crop_boxes
 ```
 
 Each converter writes a new destination containing the following files and directories.
@@ -39,14 +56,14 @@ val/images/     val/labels/
 test/images/    test/labels/
 ```
 
-The [converter](../../skywarden/data/dataset.py) writes `source`, `split`, `image` and `sha256` to the manifest. The digest covers the copied image bytes. Identical image bytes in different splits, colliding output labels and overlapping input/output paths are rejected. Choose a new destination for each run. No conversion command deletes the originals.
+The [converter](../../data/dataset.py) writes `source`, `split`, `image` and `sha256` to the manifest. The digest covers the copied image bytes. Identical image bytes in different splits, colliding output labels and overlapping input/output paths are rejected. Choose a new destination for each run. No conversion command deletes the originals.
 
 ## SAM proposals for human review
 
 The app requires SAM for segmentation. This separate data preparation command uses SAM to suggest regions when training images have no boxes yet. Prepare the [ViT-B checkpoint](../operations/deployment.md#checkpoints) first. Put unlabeled images under `datasets/review_input/train/images/`.
 
 ```bash
-python -m skywarden.data.proposals datasets/review_input datasets/proposals --variant vit_b --checkpoint models/sam_vit_b_01ec64.pth
+python -m data.proposals datasets/review_input datasets/proposals --variant vit_b --checkpoint models/sam_vit_b_01ec64.pth
 ```
 
 The generator skips matching files under `train/labels/`, even empty ones, and leaves validation and test images alone. It writes a JSON file per image to a separate directory with normalized center coordinates, box width and height, predicted overlap and stability. Review the geometry, remove unrelated regions and assign real labels before conversion. Training never consumes these proposals automatically.
@@ -56,9 +73,9 @@ The generator skips matching files under `train/labels/`, even empty ones, and l
 Start a new run for each stage. These commands use the CPU by default. Adjust `--batch` and `--device` for your machine. Full-frame training initializes YOLOv8m from scratch unless you supply a local checkpoint. Fine-tuning requires an existing detector with matching label order. Each stage starts a new optimizer run.
 
 ```bash
-python -m skywarden.train full --data datasets/frames/dataset.yaml --output runs/full
-python -m skywarden.train frozen --data datasets/frames/dataset.yaml --weights runs/full/weights/best.pt --output runs/frozen
-python -m skywarden.train crops --data datasets/crop_boxes/dataset.yaml --weights runs/frozen/weights/best.pt --output runs/crops
+python -m core.train full --data datasets/frames/dataset.yaml --output runs/full
+python -m core.train frozen --data datasets/frames/dataset.yaml --weights runs/full/weights/best.pt --output runs/frozen
+python -m core.train crops --data datasets/crop_boxes/dataset.yaml --weights runs/frozen/weights/best.pt --output runs/crops
 ```
 
 | Stage | Default epochs | Frozen layers | Starting point |
@@ -67,21 +84,21 @@ python -m skywarden.train crops --data datasets/crop_boxes/dataset.yaml --weight
 | `frozen` | 10 | 20 | A previous detector checkpoint |
 | `crops` | 10 | 20 | A previous detector checkpoint and the converted crop data |
 
-The [training command](../../skywarden/train.py) defaults to a batch size of 16, an image size of 640 and seed 42. Keep the generated manifest, starting checkpoint, run arguments, logs and software versions with each experiment. Only evaluate on held-out labels after selecting a model. Training writes to the designated run directory and never replaces the demo weights.
+The [training command](../../core/train.py) defaults to a batch size of 16, an image size of 640 and seed 42. Keep the generated manifest, starting checkpoint, run arguments, logs and software versions with each experiment. Only evaluate on held-out labels after selecting a model. Training writes to the designated run directory and never replaces the demo weights.
 
 ## Independent evaluation
 
 Use an independently labeled test set after model selection. Review the manifest for related frames and keep them in the same split. The digest check detects identical files, while resized or re-encoded copies require a separate review. A new random split of the original data cannot demonstrate independence from an older checkpoint with an unknown training split.
 
 ```bash
-python -m skywarden.evaluate --data datasets/frames/dataset.yaml --weights runs/frozen/weights/best.pt --output runs/held-out
+python -m evaluation.detection --data datasets/frames/dataset.yaml --weights runs/frozen/weights/best.pt --output runs/held-out
 ```
 
 The evaluator checks the dataset and ordered classes, then runs detector validation on `split="test"` and writes `metrics.json` with the weight digest and image size in the run directory. For a separate collection, use [test-only conversion](evaluation.md#prepare-an-independent-test-set) to keep every photo in the test split. Segmentation evaluation also requires [reference masks](evaluation.md#reference-masks).
 
 ## Aircraft class IDs
 
-Read down each column. IDs start at zero and follow [`CLASS_NAMES`](../../skywarden/data/common.py). For example, the first number in the [full-frame example](#class-ids-and-full-frames) is `27` because its label is `F16`. The [detector loader](../../skywarden/weights.py) checks that the checkpoint uses this exact mapping.
+Read down each column. IDs start at zero and follow [`CLASS_NAMES`](../../data/common.py). For example, the first number in the [full-frame example](#class-ids-and-full-frames) is `27` because its label is `F16`. The [detector loader](../../core/weights.py) checks that the checkpoint uses this exact mapping.
 
 | IDs 0–19 | IDs 20–39 | IDs 40–59 | IDs 60–76 |
 | --- | --- | --- | --- |
@@ -105,3 +122,12 @@ Read down each column. IDs start at zero and follow [`CLASS_NAMES`](../../skywar
 | 17 · `C390` | 37 · `JF17` | 57 · `Su24` |  |
 | 18 · `C5` | 38 · `JH7` | 58 · `Su25` |  |
 | 19 · `CH47` | 39 · `KAAN` | 59 · `Su34` |  |
+
+## Friend and enemy categories
+
+The project defines two disjoint groups in [`data/common.py`](../../data/common.py). The detector predicts a type. Then `allegiance()` maps that type to `Friend` or `Enemy` and falls back to `Unknown` for an unrecognized label. These are display rules inherited from the reference apps. They carry no evidence about an aircraft’s operator or intent. The alias `FA18` normalizes to `F18` (ID 28, `Friend`).
+
+| Category | Count | Aircraft types |
+| --- | ---: | --- |
+| **Friend** (`FRIEND_CLASSES`) | 42 | `A10`, `AG600`, `AV8B`, `An124`, `An22`, `An225`, `An72`, `B1`, `B2`, `B21`, `B52`, `Be200`, `C130`, `C17`, `C2`, `C390`, `C5`, `E7`, `EF2000`, `F117`, `F14`, `F15`, `F16`, `F18` (`FA18`), `F22`, `F35`, `F4`, `Mi28`, `Mi8`, `TB001`, `TB2`, `Tornado`, `Tu160`, `Tu22M`, `Tu95`, `UH60`, `US2`, `Vulcan`, `WZ7`, `Y20`, `YF23`, `Z19` |
+| **Enemy** (`ENEMY_CLASSES`) | 35 | `A400M`, `AH64`, `CH47`, `CL415`, `E2`, `H6`, `J10`, `J20`, `J35`, `JAS39`, `JF17`, `JH7`, `KAAN`, `KC135`, `KF21`, `KJ600`, `Ka27`, `Ka52`, `MQ9`, `Mi24`, `Mi26`, `Mig29`, `Mig31`, `Mirage2000`, `P3`, `RQ4`, `Rafale`, `SR71`, `Su24`, `Su25`, `Su34`, `Su57`, `U2`, `V22`, `XB70` |

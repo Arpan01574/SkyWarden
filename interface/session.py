@@ -6,9 +6,9 @@ from threading import Lock
 
 import streamlit as st
 
-from .. import ROOT, detector
-from ..detector import LOG, model_path, read_image, setting
-from ..segmentation import CHECKPOINTS, DEFAULT_SAM, fetch_base, load_sam, segment_boxes
+from core import ROOT, detector
+from core.detector import LOG, model_path, read_image, setting
+from core.segmentation import CHECKPOINTS, DEFAULT_SAM, fetch_base, load_sam, segment_boxes
 
 
 def prediction(data):

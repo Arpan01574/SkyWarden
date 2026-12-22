@@ -1,2 +1,2 @@
-id,type,score,left,top,right,bottom,width_px,height_px,sam_predicted_iou,mask_pixels
-1,An72,0.89514,1,54,511,228,513,345,1.008429,31483
+id,type,allegiance,score,left,top,right,bottom,width_px,height_px,sam_predicted_iou,mask_pixels
+1,An72,Friend,0.89514,1,54,511,228,513,345,1.008429,31483

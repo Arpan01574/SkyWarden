@@ -43,8 +43,13 @@ jobs:
           python -m pip check
       - name: Check command-line entry points without running models
         run: |
-          for entry in data.frames data.crops data.proposals segmentation train evaluate evaluate_masks; do
-            python -m "skywarden.$entry" --help > /dev/null
+          modules=(
+            data.frames data.crops data.proposals
+            core.segmentation core.train
+            evaluation.detection evaluation.masks
+          )
+          for entry in "${modules[@]}"; do
+            python -m "$entry" --help > /dev/null
           done
       - name: Check the app, detector, data preparation and evaluation fixtures
         run: python -m unittest discover -s tests -v
@@ -73,17 +78,17 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             docs/assets
-            skywarden/ui
+            interface/assets
       - uses: actions/configure-pages@v5
       - name: Prepare the standalone chapter player
         run: |
           mkdir site
-          cp docs/assets/demo/SkyWarden-demo.mp4 docs/assets/screenshots/explorer.png skywarden/ui/mark.svg site/
-          sed -e 's|../../../skywarden/ui/mark.svg|mark.svg|g' \
-              -e 's|../screenshots/explorer.png|explorer.png|g' \
+          cp docs/assets/demo/SkyWarden-demo.mp4 docs/assets/demo/poster.jpg interface/assets/mark.svg site/
+          sed -e 's|../../../interface/assets/mark.svg|mark.svg|g' \
               -e 's|../../guides/walkthrough.md|https://github.com/Arpan01574/SkyWarden/blob/main/docs/guides/walkthrough.md|g' \
               docs/assets/demo/index.html > site/index.html
           test -s site/SkyWarden-demo.mp4
+          test -s site/poster.jpg
           grep -Fq 'src="SkyWarden-demo.mp4"' site/index.html
           ! grep -Fq '../' site/index.html
       - uses: actions/upload-pages-artifact@v4

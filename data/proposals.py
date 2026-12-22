@@ -8,8 +8,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from .. import ROOT
-from ..segmentation import CHECKPOINTS, load_sam
+from core import ROOT
+from core.segmentation import CHECKPOINTS, load_sam
+
 from .common import IMAGE_TYPES, new_output
 
 

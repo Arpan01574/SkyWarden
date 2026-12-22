@@ -19,13 +19,13 @@ def launch():
         pass
     local = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     python = str(local) if local.is_file() else sys.executable
-    raise SystemExit(
-        subprocess.call([python, "-m", "streamlit", "run", str(ROOT / "app.py"), *sys.argv[1:]])
-    )
+    command = [python, "-m", "streamlit", "run", str(ROOT / "app.py"), *sys.argv[1:]]
+    # Streamlit looks for .streamlit/config.toml in the working directory.
+    raise SystemExit(subprocess.call(command, cwd=ROOT))
 
 
 if __name__ == "__main__":
     launch()
-    from skywarden.ui.workspace import main
+    from interface.workspace import main
 
     main()

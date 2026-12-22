@@ -1,13 +1,13 @@
 # Running SkyWarden on another machine
 
-[Quick start](../../README.md#2-quick-start) · [Architecture](../architecture/pipeline.md) · [Troubleshooting](troubleshooting.md)
+[Quick start](../../README.md#quick-start) · [Architecture](../architecture/pipeline.md) · [Troubleshooting](troubleshooting.md)
 
 ## Checkpoints
 
 Install [requirements.txt](../../requirements.txt) in a Python 3.13 virtual environment. The detector lives in [models/best.pt](../../models/best.pt). The app downloads [Meta's SAM ViT-B weights](https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth) on first use when the default file is missing. To prepare a machine before starting the server, run both commands from the repository root.
 
 ```bash
-python -m skywarden.segmentation --download
+python -m core.segmentation --download
 python -m streamlit run app.py
 ```
 
@@ -30,7 +30,7 @@ ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912
 
 ## Streamlit deployment
 
-The public Community Cloud app uses the `main` branch, `app.py` and Python 3.14. The local setup uses Python 3.13. [packages.txt](../../packages.txt) lists Linux system libraries. The Python requirements select CPU wheels for Linux x86-64. Keep the entire [skywarden package](../../skywarden/), including the HTML and SVG files under `skywarden/ui/`, alongside `models/best.pt`, `samples/` and `.streamlit/config.toml`.
+The public Community Cloud app uses the `main` branch, `app.py` and Python 3.14. The local setup uses Python 3.13. [packages.txt](../../packages.txt) lists Linux system libraries. The Python requirements select CPU wheels for Linux x86-64. Deploy the repository root. The entry point imports [the interface](../../interface/), [model code](../../core/) and [data tools](../../data/). Include the [interface assets](../../interface/assets/), `models/best.pt` and `.streamlit/config.toml`. The photos in `samples/` support tests and manual uploads.
 
 SkyWarden memory-maps compatible SAM checkpoints and [processes global attention heads sequentially on CPU](../architecture/pipeline.md#cpu-memory-use). The server still needs room for both models, image embeddings and concurrent sessions. If the host discards local files on restart, it may need to fetch SAM again. Confirm network access and writable storage before relying on a hosted instance. The [offline player](../assets/demo/index.html) works locally without the models.
 
@@ -38,13 +38,22 @@ SkyWarden memory-maps compatible SAM checkpoints and [processes global attention
 
 The [verification workflow](../../.github/workflows/verify.yml) checks dependencies, starts each command with `--help` and runs the regression suite on Python 3.13 and 3.14. Model accuracy evaluation stays manual. Streamlit deploys the branch configured in its hosting settings.
 
-1. Open the deployed app in a signed-out browser. Choose **Banking turn** and look for **SAM masks ready**.
-2. Open **Mask**, then raise and lower **Minimum score**. Confirm the export controls follow the visible detections.
-3. Upload the [side-view sample](../../samples/be200.jpg). Check that **Explore mask coverage** and the downloaded PNG agree.
-4. Repeat the sample check on a narrow screen. If only a box preview appears, consult [troubleshooting](troubleshooting.md) before treating segmentation as available.
+1. Open the deployed app while signed out. The uploader should start empty.
+2. Upload [be200.jpg](../../samples/be200.jpg). Wait for **SAM masks ready**. Check the green Friend label, the score and the [three downloads](../guides/walkthrough.md#recorded-results).
+3. Clear the upload and choose [us2.jpg](../../samples/us2.jpg). Check the red Enemy warning. Raise **Minimum score** to 95%, verify that the alert and exports disappear, then restore 25%.
+4. Try [paired.png](../../samples/paired.png). Look for one box of each color and a red summary. At 80%, only the red box should remain. Open **Explore mask coverage** to confirm the table also changes.
+5. Clear and reselect a file. Repeat on a narrow screen. If a rejected replacement leaves the old results on screen or SAM never completes, see [troubleshooting](troubleshooting.md).
 
 ## Demo playback
 
-The README uses a GitHub video attachment. Check it on the rendered repository page while signed out. The [chapter player](https://arpan01574.github.io/SkyWarden/) uses the MP4 stored in the repository and runs independently of Streamlit.
+The README embeds a GitHub video attachment. The [chapter player](https://arpan01574.github.io/SkyWarden/) serves the same MP4 from GitHub Pages. Neither requires a running Streamlit server.
 
-After verification succeeds on `main`, the player job publishes only the HTML, MP4, poster and logo to GitHub Pages. The repository uses **Settings → Pages → GitHub Actions** as its source. Pull requests and other forks skip publication. The local HTML keeps its relative paths for offline viewing.
+The [workflow](../../.github/workflows/verify.yml) publishes the player after both Python jobs pass on `main` in `Arpan01574/SkyWarden`. Use **Settings → Pages → GitHub Actions** as the publishing source. The job copies `index.html`, `SkyWarden-demo.mp4`, `poster.jpg` and the logo. It rewrites the logo and transcript paths in the deployed copy. The local player uses the repository paths.
+
+### Replace the recording
+
+1. Record the current interface using shareable inputs and both checkpoints. Keep inference waits and any edits clear in the walkthrough. Save the real downloads for comparison.
+2. Replace the [MP4 and poster](../assets/demo/) in place. Encode H.264 video with AAC sound and put the MP4 index before the media data for faster seeking. Check the [GitHub upload limits](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files).
+3. Update chapter offsets, duration, [transcript](../guides/walkthrough.md#transcript), screenshots and [example files](../assets/exports/). Use `#t=` followed by elapsed seconds for player links.
+4. Upload the MP4 as a GitHub attachment and put its URL on its own line under [Demo video](../../README.md#demo-video). Keep one active recording. Check the rendered README while signed out, including audio and a seek near the end.
+5. After Pages publishes, test a [direct chapter link](https://arpan01574.github.io/SkyWarden/#t=81), the timeline and the offline HTML. Compare the published MP4 with the checked-in file.

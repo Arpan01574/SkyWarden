@@ -88,17 +88,117 @@ CLASS_NAMES = [
 ]
 CLASS_MAP = {name: idx for idx, name in enumerate(CLASS_NAMES)}
 
+# Exact Friend/Enemy partition matching the reference Guardians-of-Skies / SkyWarden apps.
+# Note: "FA18" in the reference lists is normalized to "F18" (class ID 28) via normalize_class_name.
+FRIEND_CLASSES = (
+    "A10",
+    "AG600",
+    "AV8B",
+    "An124",
+    "An22",
+    "An225",
+    "An72",
+    "B1",
+    "B2",
+    "B21",
+    "B52",
+    "Be200",
+    "C130",
+    "C17",
+    "C2",
+    "C390",
+    "C5",
+    "E7",
+    "EF2000",
+    "F117",
+    "F14",
+    "F15",
+    "F16",
+    "F18",
+    "F22",
+    "F35",
+    "F4",
+    "Mi28",
+    "Mi8",
+    "TB001",
+    "TB2",
+    "Tornado",
+    "Tu160",
+    "Tu22M",
+    "Tu95",
+    "UH60",
+    "US2",
+    "Vulcan",
+    "WZ7",
+    "Y20",
+    "YF23",
+    "Z19",
+)
+ENEMY_CLASSES = (
+    "A400M",
+    "AH64",
+    "CH47",
+    "CL415",
+    "E2",
+    "H6",
+    "J10",
+    "J20",
+    "J35",
+    "JAS39",
+    "JF17",
+    "JH7",
+    "KAAN",
+    "KC135",
+    "KF21",
+    "KJ600",
+    "Ka27",
+    "Ka52",
+    "MQ9",
+    "Mi24",
+    "Mi26",
+    "Mig29",
+    "Mig31",
+    "Mirage2000",
+    "P3",
+    "RQ4",
+    "Rafale",
+    "SR71",
+    "Su24",
+    "Su25",
+    "Su34",
+    "Su57",
+    "U2",
+    "V22",
+    "XB70",
+)
+ALLEGIANCE_NAMES = ("Friend", "Enemy")
+ALLEGIANCE_MAP = {name: "Friend" for name in FRIEND_CLASSES} | {
+    name: "Enemy" for name in ENEMY_CLASSES
+}
+
 SPLITS = ("train", "val", "test")
 IMAGE_TYPES = {".jpg", ".jpeg", ".png"}
 
 
-def class_id(name):
+def normalize_class_name(name):
     name = name.strip()
     if name == "FA18":
-        name = "F18"
+        return "F18"
+    return name
+
+
+def class_id(name):
+    name = normalize_class_name(name)
     if name not in CLASS_MAP:
         raise ValueError(f"Unknown aircraft type {name!r}")
     return CLASS_MAP[name]
+
+
+def allegiance(name):
+    """Classify a detected aircraft type as 'Friend', 'Enemy' or 'Unknown'."""
+    if not isinstance(name, str):
+        return "Unknown"
+    return ALLEGIANCE_MAP.get(normalize_class_name(name), "Unknown")
 
 
 def image_size(path):

@@ -13,6 +13,8 @@ from PIL.Image import (
     open as open_image,  # Keep Pillow's decoder before YOLO patches Image.open.
 )
 
+from data.common import allegiance as classify_allegiance
+
 from . import CHECKPOINT, ROOT
 from .weights import detector_from
 
@@ -63,20 +65,38 @@ class Detection:
     label: str
     score: float
     xyxy: tuple[int, int, int, int]
+    allegiance: str = ""
+
+    def __post_init__(self):
+        if not self.allegiance:
+            object.__setattr__(self, "allegiance", classify_allegiance(self.label))
+
+
+def summarize_allegiance(boxes):
+    """Count Friend, Enemy and Unknown detections."""
+    counts = {"Friend": 0, "Enemy": 0, "Unknown": 0}
+    for box in boxes:
+        status = box.allegiance if box.allegiance in counts else "Unknown"
+        counts[status] += 1
+    return counts
 
 
 def predict(image, path, modified_ns, size):
     model, lock = load_detector(path, modified_ns, size)
     with lock:
         result = model.predict(image, conf=MIN_SCORE, verbose=False, save=False)[0]
-        boxes = [
-            Detection(
-                result.names[int(box.cls.item())],
-                float(box.conf.item()),
-                tuple(round(v) for v in box.xyxy[0].tolist()),
+        boxes = []
+        for box in result.boxes:
+            label_id = int(box.cls.item())
+            label = result.names.get(label_id, "Unknown")
+            boxes.append(
+                Detection(
+                    label,
+                    float(box.conf.item()),
+                    tuple(round(v) for v in box.xyxy[0].tolist()),
+                    classify_allegiance(label),
+                )
             )
-            for box in result.boxes
-        ]
     return sorted(
         (b for b in boxes if b.xyxy[0] < b.xyxy[2] and b.xyxy[1] < b.xyxy[3]),
         key=lambda item: item.score,

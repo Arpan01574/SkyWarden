@@ -5,46 +5,39 @@ from pathlib import Path
 
 import streamlit as st
 
-from .. import ROOT
-from ..detector import LOG, MAX_MB, MIN_SCORE
-from ..render import annotate, export_csv, export_png
-from ..segmentation import combine_masks
+from core.detector import LOG, MAX_MB, MIN_SCORE, summarize_allegiance
+from core.render import annotate, export_csv, export_png
+from core.segmentation import combine_masks
+
 from .session import prediction, segment_photo
 
-SAMPLES = {"Banking turn": "f16.jpg", "Side profile": "be200.jpg", "Flyover": "us2.jpg"}
-ASSETS = Path(__file__).resolve().parent
+ASSETS = Path(__file__).resolve().parent / "assets"
 
 
-def select_photo():
-    choice = st.pills(
-        "Image source",
-        [*SAMPLES, "Upload photo"],
-        default="Banking turn",
-        required=True,
-        label_visibility="collapsed",
-        key="source",
+def on_upload_change(key):
+    # A rejected replacement must not leave the previous photo or exports in the session.
+    for name in ("prediction", "segments", "download_failed"):
+        st.session_state.pop(name, None)
+    if st.session_state[key] is None:
+        # Remount the browser file input so selecting the same photo fires a new change.
+        st.session_state.upload_number = st.session_state.get("upload_number", 0) + 1
+
+
+def upload_photo():
+    key = f"photo_upload_{st.session_state.get('upload_number', 0)}"
+    upload = st.file_uploader(
+        "Upload an aircraft photo",
+        type=["jpg", "jpeg", "png", "bmp", "tif", "tiff"],
+        max_upload_size=MAX_MB,
+        help="One photo at a time. Up to 20 megapixels and 8,192 pixels per side.",
+        key=key,
+        on_change=on_upload_change,
+        args=(key,),
     )
-    if choice == "Upload photo":
-        upload = st.file_uploader(
-            "Choose a photo",
-            type=["jpg", "jpeg", "png", "bmp", "tif", "tiff"],
-            max_upload_size=MAX_MB,
-            help="Up to 20 megapixels and 8,192 pixels per side.",
-        )
-        if upload is None:
-            st.session_state.pop("prediction", None)
-            st.session_state.pop("segments", None)
-            st.caption(
-                "The app processes uploads in memory. Use the local version for private images."
-            )
-            return None
-        return upload.getvalue()
-    sample = ROOT / "samples" / SAMPLES[choice]
-    try:
-        return sample.read_bytes()
-    except OSError:
-        st.warning("Sample unavailable. Choose another photo or upload your own.")
+    if upload is None:
+        st.caption("Photos are processed in memory. For private images, run SkyWarden locally.")
         return None
+    return upload.getvalue()
 
 
 def show_mask_analysis(image, visible, segments, mask):
@@ -70,6 +63,7 @@ def show_mask_analysis(image, visible, segments, mask):
                 {
                     "ID": number,
                     "Type": box.label,
+                    "Allegiance": box.allegiance,
                     "YOLO score": f"{box.score:.1%}",
                     "Mask pixels": f"{item.pixels:,}",
                     "Frame share": f"{item.pixels / total:.1%}",
@@ -91,16 +85,57 @@ def show_results(image, boxes):
     left, right = st.columns([2.05, 1], gap="medium")
     photo = left.empty()
     with right.container(border=True, key="results"):
-        st.subheader("Detections", anchor=False)
+        st.subheader("Aircraft classification", anchor=False)
         minimum = st.slider(
-            "Minimum score", int(100 * MIN_SCORE), 100, step=1, format="%d%%", key="threshold"
+            "Minimum score",
+            int(100 * MIN_SCORE),
+            100,
+            step=1,
+            format="%d%%",
+            key="threshold",
         )
         visible = [box for box in boxes if box.score >= minimum / 100]
+        counts = summarize_allegiance(visible)
         if visible:
+            if counts["Enemy"]:
+                parts = [f"{counts['Enemy']} enemy"]
+                if counts["Friend"]:
+                    parts.append(f"{counts['Friend']} friend")
+                if counts["Unknown"]:
+                    parts.append(f"{counts['Unknown']} unknown")
+                st.error(
+                    f"Enemy aircraft detected ({', '.join(parts)}).",
+                    icon=":material/warning:",
+                )
+            elif counts["Unknown"]:
+                st.warning(
+                    "Unclassified aircraft detected. No known enemy aircraft above this cutoff.",
+                    icon=":material/help:",
+                )
+            else:
+                st.success(
+                    "All clear — friendly aircraft only.",
+                    icon=":material/check_circle:",
+                )
+            badges = []
+            if counts["Enemy"]:
+                badges.append(f":red-badge[Enemy · {counts['Enemy']}]")
+            if counts["Friend"]:
+                badges.append(f":green-badge[Friend · {counts['Friend']}]")
+            if counts["Unknown"]:
+                badges.append(f":gray-badge[Unknown · {counts['Unknown']}]")
+            st.markdown(" ".join(badges))
             count = "prediction" if len(boxes) == 1 else "predictions"
-            st.caption(f"Step 1 · YOLO   /   Showing {len(visible)} of {len(boxes)} {count}")
+            st.caption(
+                f"Step 1 · YOLO + Friend/Enemy   /   Showing {len(visible)} of {len(boxes)} {count}"
+            )
             for number, box in enumerate(visible[:5], 1):
-                st.progress(box.score, text=f"**{number}   ·   {box.label}**   /   {box.score:.1%}")
+                status = box.allegiance if box.allegiance in ("Friend", "Enemy") else "Unknown"
+                with st.container(key=f"det-{status.lower()}-{number}"):
+                    st.progress(
+                        box.score,
+                        text=f"**{number}   ·   {box.label}   ·   {status}**   /   {box.score:.1%}",
+                    )
             if len(visible) > 5:
                 st.caption(
                     "Top five scores shown here. The image and CSV include every visible box."
@@ -121,9 +156,18 @@ def show_results(image, boxes):
             segments = segment_photo(image, boxes)
             selected = None if segments is None else segments[: len(visible)]
             if selected:
-                mask, tinted = combine_masks(image, selected)
+                mask, tinted = combine_masks(image, selected, visible)
                 overlay = annotate(tinted, visible)
-                st.caption("Teal shows the mask. Open Mask to isolate it.")
+                if counts["Unknown"]:
+                    st.caption(
+                        "Green marks Friend, red marks Enemy and gray marks Unknown. "
+                        "Open Mask to isolate the combined silhouette."
+                    )
+                else:
+                    st.caption(
+                        "Green marks Friend and red marks Enemy. "
+                        "Open Mask to isolate the combined silhouette."
+                    )
                 st.download_button(
                     "Save segmented image",
                     export_png(overlay),
@@ -168,6 +212,7 @@ def show_results(image, boxes):
                         {
                             "ID": i,
                             "Type": box.label,
+                            "Allegiance": box.allegiance,
                             "Score": f"{box.score:.1%}",
                             "Bounds": ", ".join(map(str, box.xyxy)),
                         }
@@ -181,14 +226,23 @@ def show_results(image, boxes):
         if mask is not None:
             modes.append("Mask")
         mode = st.segmented_control(
-            "View", modes, default="Annotated", required=True, label_visibility="collapsed"
+            "View",
+            modes,
+            default="Annotated",
+            required=True,
+            label_visibility="collapsed",
         )
         if mode == "Mask":
             st.image(mask, width="stretch", alt="Binary SAM mask of visible detections")
         elif mode == "Compare":
             before, after = st.columns(2)
             before.image(image, caption="Original", alt="Original photo", width="stretch")
-            after.image(overlay, caption="Annotated", alt="Photo with predictions", width="stretch")
+            after.image(
+                overlay,
+                caption="Annotated",
+                alt="Photo with predictions",
+                width="stretch",
+            )
         elif mode == "Original":
             st.image(image, width="stretch", alt="Original photo")
         else:
@@ -198,57 +252,51 @@ def show_results(image, boxes):
                 alt="Model predictions" if visible else "Photo without boxes",
             )
         st.caption(
-            f"{image.width:,} × {image.height:,} px   ·   RGB   ·   YOLOv8m   ·   77 aircraft types"
+            f"{image.width:,} × {image.height:,} px   ·   RGB   ·   YOLOv8m   ·   "
+            "77 aircraft types   ·   Friend / Enemy"
         )
     if mask is not None:
         show_mask_analysis(image, visible, selected, mask)
-
-
-def show_evidence():
-    with st.expander("How to read the scores", icon=":material/insights:"):
-        st.markdown("**Saved validation results**")
-        st.caption(
-            "These values come from the bundled checkpoint. The original split manifest is unavailable. "
-            "Performance on independent images remains unverified."
-        )
-        for column, (name, value) in zip(
-            st.columns(4),
-            [
-                ("Precision", "81.43%"),
-                ("Recall", "67.91%"),
-                ("mAP @ 0.50", "76.22%"),
-                ("mAP @ 0.50–0.95", "70.46%"),
-            ],
-        ):
-            column.metric(name, value)
-        st.write(
-            "Precision asks how many detections matched a labeled aircraft. Recall asks how many "
-            "labeled aircraft were found. Average precision also considers how well boxes overlap."
-        )
-        st.caption(
-            "Filtering this photo leaves these measurements unchanged. A model score cannot "
-            "establish identity, allegiance or intent."
-        )
+    if visible:
+        with st.expander("How to read the scores", icon=":material/insights:"):
+            st.markdown(
+                "**YOLO score** expresses confidence in the predicted type for one box. "
+                "A high score can still accompany an incorrect prediction."
+            )
+            st.markdown(
+                "**Allegiance** maps each predicted aircraft type to **Friend** (42 types) or "
+                "**Enemy** (35 types). Because it depends on YOLO’s predicted class, a misclassified "
+                "aircraft can receive the wrong Friend or Enemy label."
+            )
+            if mask is not None:
+                st.markdown(
+                    "**Frame coverage** measures the share of image pixels in the mask. "
+                    "It says nothing about whether the predicted type is correct."
+                )
 
 
 def main():
-    st.set_page_config(page_title="SkyWarden · Aircraft detection", page_icon="✈️", layout="wide")
+    st.set_page_config(
+        page_title="SkyWarden · Aircraft detection & Friend/Enemy",
+        page_icon="✈️",
+        layout="wide",
+    )
     header = (ASSETS / "header.html").read_text(encoding="utf-8")
     for name in ("mark", "flight"):
         encoded = b64encode((ASSETS / f"{name}.svg").read_bytes()).decode("ascii")
         header = header.replace("{" + name + "}", "data:image/svg+xml;base64," + encoded)
     st.html(header)
-    data = select_photo()
-    if data is not None:
-        try:
-            image, boxes = prediction(data)
-        except FileNotFoundError:
-            st.error("Missing model weights. Check models/best.pt or YOLO_MODEL_PATH.")
-        except ValueError as error:
-            st.error(str(error))
-        except Exception:  # noqa: BLE001 - keep model errors in the server log
-            LOG.exception("Detection failed")
-            st.error("Could not process this photo. Check the image, checkpoint and server logs.")
-        else:
-            show_results(image, boxes)
-    show_evidence()
+    data = upload_photo()
+    if data is None:
+        return
+    try:
+        image, boxes = prediction(data)
+    except FileNotFoundError:
+        st.error("Missing model weights. Check models/best.pt or YOLO_MODEL_PATH.")
+    except ValueError as error:
+        st.error(str(error))
+    except Exception:  # noqa: BLE001 - keep model errors in the server log
+        LOG.exception("Detection failed")
+        st.error("Could not process this photo. Check the image, checkpoint and server logs.")
+    else:
+        show_results(image, boxes)

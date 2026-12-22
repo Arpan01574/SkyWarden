@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SkyWarden · From a detection to a mask</title>
-  <link rel="icon" href="../../../skywarden/ui/mark.svg" type="image/svg+xml">
+  <title>SkyWarden · Friend and Enemy labels</title>
+  <link rel="icon" href="../../../interface/assets/mark.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; --mint: #78f2dc; --muted: #b4cbd9; --line: #245068; --panel: #0a2336; }
     * { box-sizing: border-box; }
@@ -30,7 +30,7 @@
     .stage { display: grid; gap: 1.2rem; grid-template-columns: minmax(0, 1fr) minmax(287px, 24%); align-items: start; }
     .film, nav { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
     .film:fullscreen { display: flex; flex-direction: column; border: none; border-radius: 0; }
-    .picture { width: min(100%, 102.4vh); margin: auto; aspect-ratio: 8/5; overflow: auto; background: #04121e; }
+    .picture { width: min(100%, 114vh); margin: auto; aspect-ratio: 16/9; overflow: auto; background: #04121e; }
     .film:fullscreen .picture { flex: 1; width: 100%; min-height: 0; }
     video { display: block; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
     .picture.zoomed video { height: auto; max-width: none; }
@@ -47,7 +47,7 @@
     #play { min-width: 4.6rem; background: var(--mint); color: #08263c; border-color: var(--mint); font-weight: 700; }
     :focus-visible { outline: 3px solid #ffc272; outline-offset: 2px; }
     nav { padding: .8rem; }
-    nav button { display: flex; gap: .85rem; width: 100%; text-align: left; padding: .85rem .6rem; align-items: center;
+    nav button { display: flex; gap: .85rem; width: 100%; text-align: left; padding: .62rem .6rem; align-items: center;
       border-color: transparent; font-size: .95rem; }
     nav button[aria-current] { background: #10434b; color: #b1fff4; border-color: #267d80; }
     time { font: .92rem ui-monospace, monospace; color: #ffc579; }
@@ -80,28 +80,29 @@
   <main>
     <header>
       <div class="brand">
-        <img src="../../../skywarden/ui/mark.svg" alt="">
+        <img src="../../../interface/assets/mark.svg" alt="">
         <div><small>AIRCRAFT DETECTION</small><strong>SkyWarden</strong></div>
       </div>
       <div class="links">
+        <a href="https://github.com/Arpan01574/SkyWarden">GitHub</a>
         <a href="SkyWarden-demo.mp4" download>Download MP4</a>
         <a href="../../guides/walkthrough.md#transcript">Transcript</a>
       </div>
     </header>
-    <h1>From a detection to a mask</h1>
-    <p>See how SkyWarden uses a YOLO box to guide SAM and measure the area of an aircraft in a photo.</p>
+    <h1>How SkyWarden assigns Friend and Enemy labels</h1>
+    <p>Compare two predictions, check the mask and drag the score slider to see which detections remain.</p>
     <div class="stage">
       <section class="film" aria-label="Video walkthrough">
         <div class="picture">
-          <video controls playsinline preload="metadata" poster="../screenshots/explorer.png" src="SkyWarden-demo.mp4"
+          <video controls playsinline preload="metadata" poster="poster.jpg" src="SkyWarden-demo.mp4"
                  aria-label="SkyWarden walkthrough with narration and English captions">
             <a href="SkyWarden-demo.mp4">Open the walkthrough video</a>
           </video>
         </div>
         <div class="tools" hidden>
           <div class="timeline">
-            <input type="range" id="seek" min="0" max="95" step="0.1" value="0" aria-label="Seek in the video">
-            <output id="clock" for="seek">0:00 / 1:35</output>
+            <input type="range" id="seek" min="0" max="108" step="0.1" value="0" aria-label="Seek in the video">
+            <output id="clock" for="seek">0:00 / 1:48</output>
           </div>
           <div class="toolbar">
             <div class="group">
@@ -129,16 +130,20 @@
       </section>
       <nav aria-label="Jump to a chapter">
         <h2>Chapters</h2>
-        <button type="button" data-start="0"><time datetime="PT0S">0:00</time><span>Compare the original</span></button>
-        <button type="button" data-start="20.4"><time datetime="PT20S">0:20</time><span>Filter predictions</span></button>
-        <button type="button" data-start="32.55"><time datetime="PT32S">0:32</time><span>Isolate the mask</span></button>
-        <button type="button" data-start="39.22"><time datetime="PT39S">0:39</time><span>Upload a photo</span></button>
-        <button type="button" data-start="52.71"><time datetime="PT52S">0:52</time><span>Check and export</span></button>
-        <button type="button" data-start="66.02"><time datetime="PT66S">1:06</time><span>Measure coverage</span></button>
-        <button type="button" data-start="78.86"><time datetime="PT78S">1:18</time><span>Read the results</span></button>
+        <button type="button" data-start="0"><time datetime="PT0S">0:00</time><span>Friend or Enemy?</span></button>
+        <button type="button" data-start="3"><time datetime="PT3S">0:03</time><span>Upload a photo</span></button>
+        <button type="button" data-start="10"><time datetime="PT10S">0:10</time><span>Read the Friend label</span></button>
+        <button type="button" data-start="19"><time datetime="PT19S">0:19</time><span>Compare the outline</span></button>
+        <button type="button" data-start="32"><time datetime="PT32S">0:32</time><span>Measure coverage</span></button>
+        <button type="button" data-start="42"><time datetime="PT42S">0:42</time><span>Export PNG and CSV</span></button>
+        <button type="button" data-start="51"><time datetime="PT51S">0:51</time><span>See the Enemy alert</span></button>
+        <button type="button" data-start="64"><time datetime="PT64S">1:04</time><span>Check the label rules</span></button>
+        <button type="button" data-start="72"><time datetime="PT72S">1:12</time><span>Filter by score</span></button>
+        <button type="button" data-start="81"><time datetime="PT81S">1:21</time><span>Compare both labels</span></button>
+        <button type="button" data-start="98"><time datetime="PT98S">1:38</time><span>Inspect both masks</span></button>
       </nav>
     </div>
-    <footer>Recorded locally with YOLOv8m and SAM ViT-B. Processing waits are shortened. The detector metrics come from the saved validation run.</footer>
+    <footer>Local Streamlit recording with AI narration and captions. Model waits are shortened. The labels come from a fixed type list and cannot establish who operates an aircraft.</footer>
   </main>
   <script>
     const find = selector => document.querySelector(selector);
@@ -154,7 +159,7 @@
     let selected;
 
     function sync() {
-      const duration = Number.isFinite(video.duration) ? video.duration : 95;
+      const duration = Number.isFinite(video.duration) ? video.duration : 108;
       const t = dragging ? Number(seek.value) : video.currentTime;
       seek.max = duration;
       if (!dragging) seek.value = t;
@@ -181,13 +186,21 @@
       const enlarged = scale > 1;
       picture.classList.toggle("zoomed", enlarged);
       find("#hint").hidden = !enlarged;
-      video.style.width = enlarged ? Math.max(picture.clientWidth, picture.clientHeight * 1.6) * scale + "px" : "100%";
+      video.style.width = enlarged ? Math.max(picture.clientWidth, picture.clientHeight * 16 / 9) * scale + "px" : "100%";
       picture.scrollLeft = (picture.scrollWidth - picture.clientWidth) / 2;
       picture.scrollTop = (picture.scrollHeight - picture.clientHeight) / 2;
     }
+    function openChapter() {
+      const target = new URLSearchParams(location.hash.slice(1)).get("t");
+      if (target !== null && Number.isFinite(Number(target))) goTo(Number(target));
+    }
+    if (video.readyState >= 1) openChapter();
+    else video.addEventListener("loadedmetadata", openChapter, {once: true});
+    window.addEventListener("hashchange", openChapter);
     for (const button of chapters) {
       button.onclick = () => {
         goTo(Number(button.dataset.start));
+        history.replaceState(null, "", "#t=" + button.dataset.start);
         play();
         const rect = film.getBoundingClientRect();
         if (rect.top < 0 || rect.bottom > innerHeight) film.scrollIntoView({block: "center"});
@@ -203,6 +216,17 @@
     seek.oninput = () => goTo(Number(seek.value));
     window.addEventListener("pointerup", () => { dragging = false; });
     window.addEventListener("pointercancel", () => { dragging = false; });
+    document.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches("input, select, button, a")) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        goTo(video.currentTime + (event.key === "ArrowLeft" ? -10 : 10));
+      } else if (event.code === "Space") {
+        event.preventDefault();
+        if (video.paused) play();
+        else video.pause();
+      }
+    });
     video.onclick = find("#play").onclick = () => video.paused ? play() : video.pause();
     find("#stop").onclick = () => { video.pause(); goTo(0); };
     find("#sound").onclick = () => { video.muted = !video.muted; };

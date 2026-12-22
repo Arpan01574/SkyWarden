@@ -1,6 +1,6 @@
 # Contributing to SkyWarden
 
-Start with the [quick start](README.md#2-quick-start). Keep the entry point in `app.py`, the interface in `skywarden/ui/`, reusable inference code in `skywarden/` and dataset tools in `skywarden/data/`. Use paths relative to the project or explicit command-line arguments. See the [documentation index](docs/README.md) for the guides that describe each part of the application.
+Start with the [quick start](README.md#quick-start). Keep the Streamlit launcher in [app.py](app.py) and the page and assets in [interface/](interface/). Use [core/](core/) for model code, [data/](data/) for dataset tools and [evaluation/](evaluation/) for offline metrics. The [documentation index](docs/README.md) links to each workflow.
 
 ## Before submitting
 
@@ -12,15 +12,17 @@ Start with the [quick start](README.md#2-quick-start). Keep the entry point in `
    python -m unittest discover -s tests -v
    ```
 
-3. For interface changes, follow the [walkthrough](docs/guides/walkthrough.md). Confirm that changing **Minimum score** updates both the mask and the available downloads.
+3. For interface changes, follow the [walkthrough](docs/guides/walkthrough.md). Try the [two-photo sheet](samples/paired.png) at 25%, 80% and 100%. The warning, visible boxes, mask, table and downloads should change together.
 4. For training changes, the separate `python tests/smoke_training.py` command runs short synthetic experiments. Keep real datasets and run outputs outside version control.
 5. Describe the checks performed and any limitations. Include screenshots for UI changes. Use only media you can share.
+
+For category changes, keep the [77 class IDs](docs/guides/dataset.md#aircraft-class-ids) in checkpoint order. Check that every type belongs to exactly one category, and update the lookup tests and documentation together.
 
 Protect human labels and split boundaries. Keep saved validation metrics, new test results and per-photo scores distinct. Changes to mask generation should document the SAM variant and any assumptions about coordinates.
 
 ## Documentation and demo files
 
-Keep the recording and player together under [docs/assets/demo/](docs/assets/demo/). When replacing the video, update the README attachment, chapter times and [transcript](docs/guides/walkthrough.md#transcript). Test seeking on GitHub and in the offline player.
+Follow the [recording and release checklist](docs/operations/deployment.md#replace-the-recording). Use the same MP4 for the README attachment and chapter player. Save screenshots, overlays, binary masks and CSV rows from the current app. The [demo tests](tests/test_demo.py) check the published examples against the export schema, type mapping and mask counts.
 
 ## Security
 

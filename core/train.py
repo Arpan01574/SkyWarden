@@ -5,7 +5,8 @@ from pathlib import Path
 
 import yaml
 
-from .data.dataset import check_dataset
+from data.dataset import check_dataset
+
 from .weights import detector_from
 
 # Default epochs and number of frozen layers.

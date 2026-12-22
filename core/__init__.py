@@ -1,4 +1,4 @@
-"""SkyWarden aircraft detection, segmentation and dataset tools."""
+"""Shared model paths and processing code for SkyWarden."""
 
 from pathlib import Path
 

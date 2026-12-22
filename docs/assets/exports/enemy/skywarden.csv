@@ -1,0 +1,2 @@
+id,type,allegiance,score,left,top,right,bottom,width_px,height_px,sam_predicted_iou,mask_pixels
+1,U2,Enemy,0.867259,0,97,592,324,593,398,0.991767,30907

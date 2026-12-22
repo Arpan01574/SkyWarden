@@ -11,7 +11,11 @@ Describe what you expected and what you observed. For security concerns, use the
 
 ## Reproduction
 
-Identify where the problem occurred (local app, hosted app, GitHub video or offline player). Include the command or chapter time and steps to reproduce it. For an image, name the public sample, score threshold and whether **SAM masks ready** appeared.
+Give the steps and identify the affected surface.
+
+- For the local or hosted app, name the public sample, **Minimum score**, predicted type, displayed category and whether **SAM masks ready** appeared.
+- For a download, specify the file and affected row or pixel count.
+- For video playback, specify the README, Pages or offline player. Include the timestamp and what happened when you played or sought to that point.
 
 ## Environment
 

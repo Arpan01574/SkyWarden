@@ -87,7 +87,9 @@ def examples(source, seed, test_only=False):
 
 def convert(source, destination, seed=42, *, test_only=False):
     source = Path(source).resolve()
-    return write_dataset(source, destination, examples(source, seed, test_only), test_only=test_only)
+    return write_dataset(
+        source, destination, examples(source, seed, test_only), test_only=test_only
+    )
 
 
 def main():
@@ -95,7 +97,9 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--test-only", action="store_true", help="Reserve every image for evaluation")
+    parser.add_argument(
+        "--test-only", action="store_true", help="Reserve every image for evaluation"
+    )
     args = parser.parse_args()
     try:
         print(convert(args.source, args.destination, args.seed, test_only=args.test_only))

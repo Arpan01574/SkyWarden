@@ -10,11 +10,11 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from skywarden import evaluate, evaluate_masks
-from skywarden.data.dataset import check_dataset
-from skywarden.data.frames import convert
-from skywarden.detector import Detection
-from skywarden.segmentation import Segment
+from core.detector import Detection
+from core.segmentation import Segment
+from data.dataset import check_dataset
+from data.frames import convert
+from evaluation import detection, masks
 
 
 class EvaluationTests(unittest.TestCase):
@@ -42,7 +42,11 @@ class EvaluationTests(unittest.TestCase):
         convert(self.raw, self.data.parent, test_only=True)
         self.args = ["evaluate", "--data", str(self.data), "--output", str(self.run)]
         self.mask_args = [
-            *self.args, "--masks", str(self.masks), "--checkpoint", str(self.checkpoint)
+            *self.args,
+            "--masks",
+            str(self.masks),
+            "--checkpoint",
+            str(self.checkpoint),
         ]
 
     def report(self):
@@ -60,7 +64,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(Path(config["test"]), self.data.parent / "test/images")
         self.assertEqual(len(list(Path(config["test"]).iterdir())), 2)
 
-    @patch("skywarden.evaluate.detector_from")
+    @patch("evaluation.detection.detector_from")
     def test_detector_evaluation_selects_test_and_records_metrics(self, loader):
         result = SimpleNamespace(save_dir=self.run, results_dict={"fixture": 0.5})
 
@@ -72,18 +76,18 @@ class EvaluationTests(unittest.TestCase):
 
         loader.return_value.val.side_effect = validate
         with patch.object(sys, "argv", [*self.args, "--weights", str(self.checkpoint)]):
-            evaluate.main()
+            detection.main()
         loader.assert_called_once_with(self.checkpoint)
         self.assertEqual(self.report()["metrics"], {"fixture": 0.5})
 
-    @patch("skywarden.evaluate_masks.load_sam")
-    @patch("skywarden.evaluate_masks.segment_boxes")
+    @patch("evaluation.masks.load_sam")
+    @patch("evaluation.masks.segment_boxes")
     def test_reference_prompts_and_exact_overlap(self, segment, load):
         mask = Image.new("1", (8, 4))
         mask.paste(255, (4, 0, 8, 4))
         segment.return_value = [Segment(mask, 0.9, 16)]
         with patch.object(sys, "argv", self.mask_args):
-            evaluate_masks.main()
+            masks.main()
         segment.assert_called_once()
         self.assertEqual(segment.call_args.args[1][0].xyxy, (2, 0, 6, 4))
         self.assertIs(segment.call_args.args[2], load.return_value)
@@ -94,21 +98,21 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(result["image_mean"]["dice"], 0.5)
         self.assertIsNone(result["images"][1]["iou"])
 
-    @patch("skywarden.evaluate_masks.load_sam")
-    @patch("skywarden.evaluate_masks.predict", return_value=[])
-    @patch("skywarden.evaluate_masks.segment_boxes")
+    @patch("evaluation.masks.load_sam")
+    @patch("evaluation.masks.predict", return_value=[])
+    @patch("evaluation.masks.segment_boxes")
     def test_missed_detection_counts_against_pipeline(self, segment, predict, _load):
         args = [*self.mask_args, "--prompts", "detector", "--weights", str(self.checkpoint)]
         with patch.object(sys, "argv", args):
-            evaluate_masks.main()
+            masks.main()
         self.assertEqual(predict.call_count, 2)
         segment.assert_not_called()
         self.assertEqual(self.report()["pixel_totals"]["fn"], 16)
         self.assertEqual(self.report()["image_mean"]["iou"], 0)
 
-    @patch("skywarden.evaluate_masks.load_sam")
-    @patch("skywarden.evaluate_masks.predict")
-    @patch("skywarden.evaluate_masks.segment_boxes")
+    @patch("evaluation.masks.load_sam")
+    @patch("evaluation.masks.predict")
+    @patch("evaluation.masks.segment_boxes")
     def test_detector_prompts_include_false_positives(self, segment, predict, _load):
         box = Detection("F16", 0.75, (2, 0, 6, 4))
         predict.return_value = [box]
@@ -117,7 +121,7 @@ class EvaluationTests(unittest.TestCase):
         segment.return_value = [Segment(mask, 0.8, 16)]
         args = [*self.mask_args, "--prompts", "detector", "--weights", str(self.checkpoint)]
         with patch.object(sys, "argv", args):
-            evaluate_masks.main()
+            masks.main()
         self.assertEqual(segment.call_count, 2)
         self.assertIs(segment.call_args.args[1][0], box)
         result = self.report()
@@ -138,18 +142,24 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "multiple splits"):
             check_dataset(other / "dataset.yaml", evaluation=True)
 
-    @patch("skywarden.evaluate_masks.load_sam")
+    @patch("evaluation.masks.load_sam")
     def test_unpaired_or_invalid_reference_cannot_produce_a_report(self, _load):
         mask = self.masks / "aircraft.png"
         mask.unlink()
         args = SimpleNamespace(
-            data=self.data, output=self.run, masks=self.masks, checkpoint=self.checkpoint,
-            variant="vit_b", prompts="labels", weights=None, device="cpu"
+            data=self.data,
+            output=self.run,
+            masks=self.masks,
+            checkpoint=self.checkpoint,
+            variant="vit_b",
+            prompts="labels",
+            weights=None,
+            device="cpu",
         )
         with self.assertRaisesRegex(ValueError, "one reference"):
-            evaluate_masks.evaluate(args)
+            masks.evaluate(args)
         for size, value in [((4, 8), 255), ((8, 4), 120), ((8, 4), 0)]:
             Image.new("L", size, value).save(mask)
             with self.assertRaises(ValueError):
-                evaluate_masks.evaluate(args)
+                masks.evaluate(args)
             self.assertFalse(self.run.exists())

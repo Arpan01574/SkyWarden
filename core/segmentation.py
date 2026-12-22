@@ -29,7 +29,7 @@ def verify_base(path):
     if digest != BASE_SHA256:
         raise ValueError(
             f"SAM ViT-B checksum mismatch for {path}. Move the file aside and run "
-            "python -m skywarden.segmentation --download again."
+            "python -m core.segmentation --download again."
         )
 
 
@@ -121,13 +121,33 @@ def segment_boxes(image, boxes, model, *, allow_empty=False):
     return segments
 
 
-def combine_masks(image, segments):
+def combine_masks(image, segments, boxes=None):
     """Return the visible union as a binary PNG-ready mask and a tinted preview."""
     mask = Image.new("L", image.size)
     for item in segments:
         mask = ImageChops.lighter(mask, item.mask.convert("L"))
-    tint = Image.blend(image, Image.new("RGB", image.size, "#00E3B1"), 0.45)
-    return mask, Image.composite(tint, image, mask)
+    if boxes is None:
+        tint = Image.blend(image, Image.new("RGB", image.size, "#00E3B1"), 0.45)
+        return mask, Image.composite(tint, image, mask)
+
+    from .render import ALLEGIANCE_COLORS
+
+    grouped = {"Friend": None, "Unknown": None, "Enemy": None}
+    for item, box in zip(segments, boxes, strict=True):
+        status = box.allegiance if box.allegiance in grouped else "Unknown"
+        layer = item.mask.convert("L")
+        grouped[status] = layer if grouped[status] is None else ImageChops.lighter(grouped[status], layer)
+
+    overlay = image.copy()
+    # Composite Enemy last so overlapping masks never conceal a hostile aircraft.
+    for status in ("Friend", "Unknown", "Enemy"):
+        layer = grouped[status]
+        if layer is not None:
+            accent = ALLEGIANCE_COLORS[status][1]
+            alpha = 0.45 if status == "Enemy" else 0.40
+            tint = Image.blend(image, Image.new("RGB", image.size, accent), alpha)
+            overlay = Image.composite(tint, overlay, layer)
+    return mask, overlay
 
 
 if __name__ == "__main__":

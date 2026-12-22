@@ -11,10 +11,10 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from skywarden import segmentation
-from skywarden.detector import Detection
-from skywarden.render import export_csv, export_png
-from skywarden.segmentation import combine_masks, segment_boxes
+from core import segmentation
+from core.detector import Detection
+from core.render import export_csv, export_png
+from core.segmentation import combine_masks, segment_boxes
 
 
 class SegmentationTests(unittest.TestCase):
@@ -22,11 +22,13 @@ class SegmentationTests(unittest.TestCase):
         import torch
         from segment_anything.modeling.image_encoder import Attention
 
-        from skywarden.sam_cpu import SequentialHeadAttention
+        from core.sam_cpu import SequentialHeadAttention
 
         with torch.random.fork_rng(devices=[]), torch.inference_mode():
             torch.manual_seed(42)
-            native = Attention(dim=32, num_heads=4, qkv_bias=True, use_rel_pos=True, input_size=(4, 5))
+            native = Attention(
+                dim=32, num_heads=4, qkv_bias=True, use_rel_pos=True, input_size=(4, 5)
+            )
             native.rel_pos_h.normal_()
             native.rel_pos_w.normal_()
             compact = SequentialHeadAttention(native)
@@ -84,9 +86,36 @@ class SegmentationTests(unittest.TestCase):
             self.assertEqual(saved.histogram()[255], 32)
         rows = list(csv.DictReader(StringIO(export_csv(self.boxes, self.image.size, items))))
         self.assertEqual([row["mask_pixels"] for row in rows], ["24", "16"])
+        self.assertEqual([row["allegiance"] for row in rows], ["Friend", "Friend"])
         self.assertEqual(rows[0]["sam_predicted_iou"], "0.91")
         first, _ = combine_masks(self.image, items[:1])
         self.assertEqual(first.histogram()[255], 24)
+
+    @patch("segment_anything.SamPredictor")
+    def test_allegiance_tints_and_enemy_priority(self, predictor):
+        boxes = [
+            Detection("F16", 0.82, (1, 2, 7, 6)),
+            Detection("Su57", 0.64, (5, 2, 9, 6)),
+        ]
+        masks = np.zeros((2, 1, 10, 16), dtype=bool)
+        masks[0, 0, 2:6, 1:7] = True
+        masks[1, 0, 2:6, 5:9] = True
+        predictor.return_value.predict.side_effect = [(mask, [0.9], None) for mask in masks]
+        items = segment_boxes(self.image, boxes, object())
+
+        binary, overlay = combine_masks(self.image, items, boxes)
+        self.assertEqual(binary.histogram()[255], 32)
+        self.assertEqual(overlay.getpixel((0, 0)), self.image.getpixel((0, 0)))
+        friend_px = overlay.getpixel((2, 4))
+        overlap_px = overlay.getpixel((6, 4))
+        enemy_px = overlay.getpixel((8, 4))
+        self.assertGreater(friend_px[1], friend_px[0])
+        self.assertGreater(overlap_px[0], overlap_px[1])
+        self.assertGreater(enemy_px[0], enemy_px[1])
+        with self.assertRaises(ValueError):
+            combine_masks(self.image, items, boxes[:1])
+        rows = list(csv.DictReader(StringIO(export_csv(boxes, self.image.size, items))))
+        self.assertEqual([row["allegiance"] for row in rows], ["Friend", "Enemy"])
 
     @patch("segment_anything.SamPredictor")
     def test_incomplete_masks_stop_segmentation(self, predictor):

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import yaml
 
-from . import CHECKPOINT
-from .train import add_run_options, run_paths
-from .weights import detector_from
+from core import CHECKPOINT
+from core.train import add_run_options, run_paths
+from core.weights import detector_from
 
 
 def evaluate(args):

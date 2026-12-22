@@ -9,10 +9,18 @@ from tempfile import TemporaryDirectory
 import yaml
 from PIL import Image
 
-from skywarden.data import crops as crop
-from skywarden.data import frames
-from skywarden.data.common import CLASS_NAMES
-from skywarden.data.dataset import check_dataset
+from data import crops as crop
+from data import frames
+from data.common import (
+    ALLEGIANCE_MAP,
+    CLASS_NAMES,
+    ENEMY_CLASSES,
+    FRIEND_CLASSES,
+    allegiance,
+    class_id,
+    normalize_class_name,
+)
+from data.dataset import check_dataset
 
 
 def snapshot(directory):
@@ -142,3 +150,22 @@ class DataTests(unittest.TestCase):
         (self.output / "train/labels").rename(self.output / "train/hidden")
         with self.assertRaisesRegex(ValueError, "label"):
             check_dataset(path)
+
+    def test_friend_enemy_partition_and_allegiance_lookup(self):
+        friends = set(FRIEND_CLASSES)
+        enemies = set(ENEMY_CLASSES)
+        self.assertEqual(len(FRIEND_CLASSES), 42)
+        self.assertEqual(len(ENEMY_CLASSES), 35)
+        self.assertEqual(len(friends), 42)
+        self.assertEqual(len(enemies), 35)
+        self.assertFalse(friends & enemies)
+        self.assertEqual(friends | enemies, set(CLASS_NAMES))
+        self.assertEqual(set(ALLEGIANCE_MAP), set(CLASS_NAMES))
+        self.assertEqual(normalize_class_name(" FA18 "), "F18")
+        self.assertEqual(class_id("FA18"), 28)
+        self.assertEqual(allegiance("FA18"), "Friend")
+        self.assertEqual(allegiance("F18"), "Friend")
+        self.assertEqual(allegiance(" Rafale "), "Enemy")
+        self.assertEqual(allegiance("Su57"), "Enemy")
+        self.assertEqual(allegiance("unknown"), "Unknown")
+        self.assertEqual(allegiance(None), "Unknown")

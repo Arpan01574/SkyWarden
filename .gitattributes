@@ -5,6 +5,7 @@
 *.yml text eol=lf
 *.svg text eol=lf
 *.html text eol=lf
+*.csv text eol=lf
 *.mp4 binary
 *.png binary
 *.jpg binary

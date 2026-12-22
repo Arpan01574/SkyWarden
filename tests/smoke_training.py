@@ -49,12 +49,12 @@ def main():
             folder.mkdir(parents=True, exist_ok=True)
             image.save(folder / f"i{i}.png")
 
-        run("skywarden.data.frames", tmp / "inputs", tmp / "full")
-        run("skywarden.data.crops", tmp / "crops", tmp / "cropped")
+        run("data.frames", tmp / "inputs", tmp / "full")
+        run("data.crops", tmp / "crops", tmp / "cropped")
         weights = []
         for stage, data in [("full", "full"), ("frozen", "full"), ("crops", "cropped")]:
             run(
-                "skywarden.train",
+                "core.train",
                 stage,
                 "--data",
                 tmp / data / "dataset.yaml",

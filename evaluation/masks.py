@@ -9,11 +9,11 @@ import numpy as np
 import yaml
 from PIL import Image
 
-from . import CHECKPOINT
-from .data.common import CLASS_NAMES, new_output
-from .data.dataset import check_dataset, read_boxes
-from .detector import MIN_SCORE, Detection, predict, read_image
-from .segmentation import CHECKPOINTS, combine_masks, fetch_base, load_sam, segment_boxes
+from core import CHECKPOINT
+from core.detector import MIN_SCORE, Detection, predict, read_image
+from core.segmentation import CHECKPOINTS, combine_masks, fetch_base, load_sam, segment_boxes
+from data.common import CLASS_NAMES, new_output
+from data.dataset import check_dataset, read_boxes
 
 
 def digest(path):
@@ -58,7 +58,9 @@ def scores(tp, fp, fn):
     """An empty foreground on both sides has undefined IoU and Dice."""
     union = tp + fp + fn
     return {
-        "tp": tp, "fp": fp, "fn": fn,
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
         "iou": tp / union if union else None,
         "dice": 2 * tp / (union + tp) if union else None,
     }
@@ -114,17 +116,21 @@ def evaluate(args):
                 raise ValueError(f"Label and reference disagree on aircraft presence: {photo}")
             if args.prompts == "detector":
                 boxes = predict(image, weights, stat.st_mtime_ns, stat.st_size)
-            report["images"].append({
-                "file": photo.name,
-                "image_sha256": digest(photo),
-                "reference_sha256": digest(reference),
-                "boxes": len(boxes),
-                **measure(image, truth, boxes, sam),
-            })
+            report["images"].append(
+                {
+                    "file": photo.name,
+                    "image_sha256": digest(photo),
+                    "reference_sha256": digest(reference),
+                    "boxes": len(boxes),
+                    **measure(image, truth, boxes, sam),
+                }
+            )
 
         rows = report["images"]
         report["image_count"] = len(rows)
-        report["pixel_totals"] = scores(*(sum(row[key] for row in rows) for key in ("tp", "fp", "fn")))
+        report["pixel_totals"] = scores(
+            *(sum(row[key] for row in rows) for key in ("tp", "fp", "fn"))
+        )
         valid = [row for row in rows if row["iou"] is not None]
         report["images_with_union"] = len(valid)
         report["image_mean"] = {
@@ -144,9 +150,13 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="New run directory")
     parser.add_argument("--prompts", choices=("labels", "detector"), default="labels")
     parser.add_argument("--variant", choices=CHECKPOINTS, default="vit_b")
-    parser.add_argument("--checkpoint", type=Path, help="SAM checkpoint (defaults to verified ViT-B)")
+    parser.add_argument(
+        "--checkpoint", type=Path, help="SAM checkpoint (defaults to verified ViT-B)"
+    )
     parser.add_argument("--weights", type=Path, help="YOLO checkpoint for detector prompts")
-    parser.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu", help="SAM device")
+    parser.add_argument(
+        "--device", choices=("cpu", "cuda", "auto"), default="cpu", help="SAM device"
+    )
     args = parser.parse_args()
     try:
         evaluate(args)
