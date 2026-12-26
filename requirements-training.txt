@@ -1,3 +1,0 @@
--r requirements.txt
-# Optional SAM proposals. CSV and crop preparation use the standard library and Pillow.
-segment-anything==1.0
