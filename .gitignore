@@ -1,42 +1,37 @@
-# Ignore environment variables file
+# Local configuration. Keep the shared Streamlit theme.
 .env
+.env.*
+.streamlit/*
+!.streamlit/config.toml
+.vscode/
 
-# Ignore Python cache files
+# Python environments and caches
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# Ignore virtual environments
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 venv/
 .venv/
 env/
 
-# Ignore model weights and large files (if needed)
+# Local model downloads. The trained detector ships with the project.
 *.pt
+*.pth
 *.onnx
 *.h5
+*.partial
 models/*
 !models/best.pt
+
+# Private inputs and generated training outputs
 test_aircraft_images/
 /datasets/
 /runs/
 /Ultralytics/
-*.pth
 
-# Ignore VSCode settings
-.vscode/
-
-# Ignore Streamlit cache
-.streamlit/
-
-# Ignore system-specific files
+# Local scripts, logs and operating system files
 .DS_Store
 Thumbs.db
 *.bat
-
-# Ignore log files
 *.log
-
-# Ignore Jupyter Notebook checkpoints (if used)
-.ipynb_checkpoints/

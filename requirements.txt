@@ -11,3 +11,4 @@ numpy==2.5.4
 pillow==12.3.0
 python-dotenv==1.2.4
 PyYAML==6.0.3
+segment-anything==1.0
