@@ -2,26 +2,25 @@
 
 import csv
 import hashlib
-import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-from unittest.mock import Mock
 
-import numpy as np
-from PIL import Image
 import yaml
+from PIL import Image
 
-from preprocessing import crop_preprocessing as crop
-from preprocessing import dataset_split_preprocessing as frames
-from preprocessing import SAM_Bounding_Box as sam
-from preprocessing.common import CLASS_NAMES
-from training.runner import check_dataset
+from skywarden.data import crops as crop
+from skywarden.data import frames
+from skywarden.data.common import CLASS_NAMES
+from skywarden.data.dataset import check_dataset
 
 
 def snapshot(directory):
-    return {p.relative_to(directory): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in directory.rglob("*") if p.is_file()}
+    return {
+        p.relative_to(directory): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in directory.rglob("*")
+        if p.is_file()
+    }
 
 
 class DataTests(unittest.TestCase):
@@ -63,9 +62,13 @@ class DataTests(unittest.TestCase):
         self.pairs(5)
         f = self.source / "2.csv"
         original = f.read_text()
-        for part, replacement in [("F16", "unknown"), ("100,80", "100,90"),
-                                  ("0,8,100,72", "90,50,20,10"),
-                                  ("0,8,100,72", "0,0,101,70"), ("0,8,100,72", "nan,1,2,3")]:
+        for part, replacement in [
+            ("F16", "unknown"),
+            ("100,80", "100,90"),
+            ("0,8,100,72", "90,50,20,10"),
+            ("0,8,100,72", "0,0,101,70"),
+            ("0,8,100,72", "nan,1,2,3"),
+        ]:
             with self.subTest(replacement=replacement):
                 f.write_text(original.replace(part, replacement))
                 with self.assertRaises(ValueError):
@@ -108,24 +111,23 @@ class DataTests(unittest.TestCase):
         self.assertEqual(snapshot(self.source), before)
         self.assertEqual(snapshot(self.output), after)
 
-    def test_annotation_proposals_do_not_touch_labels_or_evaluation_data(self):
-        self.pairs(5)
+    def test_manifest_rejects_wrong_filename(self):
+        self.pairs(4)
+        csv_path = self.source / "2.csv"
+        csv_path.write_text(csv_path.read_text().replace("2.png", "0.png"))
+        with self.assertRaisesRegex(ValueError, "filename"):
+            frames.convert(self.source, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_generated_dataset_rejects_invalid_boxes(self):
+        self.pairs(8)
         frames.convert(self.source, self.output)
-        for split in ("train", "val", "test"):
-            Image.new("RGB", (10, 10), "navy").save(self.output / split / "images/new.png")
-        before = snapshot(self.output)
-        predictor = Mock()
-        predictor.predict.return_value = ([np.ones((10, 10))], [0.9], None)
-        proposals = self.root / "proposals"
-        self.assertEqual(sam.export_proposals(self.output, proposals, predictor), 1)
-        self.assertEqual(predictor.predict.call_count, 1)
-        data = json.loads((proposals / "new.png.json").read_text())
-        self.assertEqual(data["source"], "train/images/new.png")
-        self.assertEqual(data["proposals"], [{"xywh": [0.5, 0.5, 1, 1], "mask_score": 0.9}])
-        self.assertEqual(before, snapshot(self.output))
-        self.assertFalse(list(proposals.rglob("*.txt")))
-        with self.assertRaises(FileExistsError):
-            sam.export_proposals(self.output, proposals, predictor)
+        first = next((self.output / "train/labels").glob("*.txt"))
+        for label in ("77 0.5 0.5 1 1", "0 0.5 0.5 1 nan", "0 1 1 1 1", "1 0.4 0.5", ""):
+            with self.subTest(label=label):
+                first.write_text(label)
+                with self.assertRaises(ValueError):
+                    check_dataset(self.output / "dataset.yaml")
 
     def test_training_rejects_wrong_class_order_and_missing_labels(self):
         self.pairs(6)
