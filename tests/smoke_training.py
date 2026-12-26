@@ -1,9 +1,9 @@
 """Exercise each CLI with one synthetic CPU epoch. No real images or shipped weights."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PIL import Image
@@ -16,13 +16,28 @@ def main():
         tmp = Path(directory)
         for sub in ("settings", "mpl", "inputs"):
             (tmp / sub).mkdir()
-        env = dict(os.environ, YOLO_CONFIG_DIR=str(tmp / "settings"), YOLO_AUTOINSTALL="false",
-                   YOLO_OFFLINE="true", MPLCONFIGDIR=str(tmp / "mpl"), MPLBACKEND="Agg",
-                   OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", PYTHONUTF8="1")
+        env = dict(
+            os.environ,
+            YOLO_CONFIG_DIR=str(tmp / "settings"),
+            YOLO_AUTOINSTALL="false",
+            YOLO_OFFLINE="true",
+            MPLCONFIGDIR=str(tmp / "mpl"),
+            MPLBACKEND="Agg",
+            OMP_NUM_THREADS="2",
+            MKL_NUM_THREADS="2",
+            PYTHONUTF8="1",
+        )
 
-        def run(script, *args):
-            subprocess.run([sys.executable, str(ROOT / script), *map(str, args)],
-                           cwd=tmp, env=env, check=True, timeout=300)
+        env["PYTHONPATH"] = str(ROOT)
+
+        def run(module, *args):
+            subprocess.run(
+                [sys.executable, "-B", "-m", module, *map(str, args)],
+                cwd=tmp,
+                env=env,
+                check=True,
+                timeout=300,
+            )
 
         for i, split in enumerate(["train"] * 4 + ["val", "test"]):
             image = Image.new("RGB", (64, 64), (i * 25, 110, 180))
@@ -34,15 +49,28 @@ def main():
             folder.mkdir(parents=True, exist_ok=True)
             image.save(folder / f"i{i}.png")
 
-        run("preprocessing/dataset_split_preprocessing.py", tmp / "inputs", tmp / "full")
-        run("preprocessing/crop_preprocessing.py", tmp / "crops", tmp / "cropped")
+        run("skywarden.data.frames", tmp / "inputs", tmp / "full")
+        run("skywarden.data.crops", tmp / "crops", tmp / "cropped")
         weights = []
-        for stage, data in [("Full_Frame_Train", "full"), ("full_frame_freeze_train", "full"),
-                            ("crop_classification_train", "cropped")]:
-            run(f"training/{stage}.py", "--data", tmp / data / "dataset.yaml",
-                "--output", tmp / stage, "--batch", 2, "--imgsz", 64, "--epochs", 1,
-                "--device", "cpu", *weights)
-            checkpoint = tmp / stage / "weights" / "best.pt"
+        for stage, data in [("full", "full"), ("frozen", "full"), ("crops", "cropped")]:
+            run(
+                "skywarden.train",
+                stage,
+                "--data",
+                tmp / data / "dataset.yaml",
+                "--output",
+                tmp / "runs" / stage,
+                "--batch",
+                2,
+                "--imgsz",
+                64,
+                "--epochs",
+                1,
+                "--device",
+                "cpu",
+                *weights,
+            )
+            checkpoint = tmp / "runs" / stage / "weights" / "best.pt"
             if not checkpoint.is_file():
                 raise RuntimeError(f"{stage} did not save a checkpoint")
             weights = ["--weights", checkpoint]
