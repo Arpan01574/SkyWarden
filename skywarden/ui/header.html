@@ -1,0 +1,45 @@
+<style>
+  [data-testid="stMainBlockContainer"] {max-width: 1440px;}
+  .sk-hero {
+    position:relative; isolation:isolate; background:linear-gradient(105deg,#081F38,#0D4162 65%,#0E777E);
+    border-radius:20px; overflow:hidden; padding:19px 30px; min-height:126px; color:#fff;
+    box-shadow:0 7px 18px #0C365215;
+  }
+  .sk-hero::before {
+    content:""; position:absolute; inset:0; z-index:-1; opacity:.18;
+    background-image:linear-gradient(#b8f6ff55 1px,transparent 1px),linear-gradient(90deg,#b8f6ff55 1px,transparent 1px);
+    background-size:34px 34px; mask-image:linear-gradient(90deg,transparent,#000);
+  }
+  .sk-brand {display:flex; gap:16px; align-items:center}
+  .sk-brand img {width:56px; height:56px}
+  .sk-brand h1 {font:750 clamp(29px,3.2vw,43px)/1.1 system-ui; color:white; margin:0; padding:0; letter-spacing:-1.6px}
+  .sk-brand small {font:650 11px/1.5 system-ui; letter-spacing:2.3px; color:#80F4DF}
+  .sk-hero p {font-size:16px; color:#E4F3FC; margin:8px 0 0; line-height:1.45}
+  .sk-route {position:absolute; right:0; top:0; height:100%; width:43%; object-fit:contain; object-position:right center; z-index:0; pointer-events:none}
+
+  .st-key-photo, .st-key-results {background:#fff; border-radius:18px; box-shadow:0 5px 14px #102a4308}
+  .st-key-results [data-testid="stProgress"] {
+    padding:14px 15px 7px; background:linear-gradient(108deg,#E6F8F6,#F1F6FE);
+    border:1px solid #CBEAE9; border-radius:12px;
+  }
+  .st-key-results [data-testid="stProgress"] p {color:#103956; font-size:17px}
+  .st-key-photo img {max-height:clamp(385px,56vh,560px); object-fit:contain; border-radius:12px}
+  .st-key-photo [data-testid="stImage"] {background:#eaf1f7; border-radius:12px}
+  .st-key-photo img, .st-key-results [role="progressbar"] {animation:appear .38s ease-out}
+  @keyframes appear {from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:none}}
+  @media(max-width:1040px) {
+    .sk-hero {padding:20px; min-height:0}
+    .sk-route {opacity:.50; width:25%}
+    .sk-hero p {max-width:88%;font-size:14px}
+  }
+  @media(max-width:730px){.sk-route{display:none}.sk-brand img{width:42px;height:42px}.sk-hero p{max-width:100%}}
+  @media(prefers-reduced-motion:reduce){.st-key-photo img,.st-key-results [role="progressbar"]{animation:none}}
+</style>
+<header class="sk-hero">
+  <div class="sk-brand">
+    <img src="{mark}" alt="">
+    <div><small>AIRCRAFT DETECTION</small><h1>SkyWarden</h1></div>
+  </div>
+  <p>Compare aircraft photos with predictions across 77 aircraft types.</p>
+  <img class="sk-route" src="{flight}" alt="">
+</header>

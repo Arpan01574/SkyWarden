@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 150" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+  <style>
+    .flow {stroke-dasharray:5 9}
+    @media(prefers-reduced-motion:no-preference) {
+      .flow {animation:fly 3s linear infinite}
+      @keyframes fly {to{stroke-dashoffset:-42}}
+    }
+  </style>
+  <g stroke="#9BE8FA" stroke-opacity=".23" fill="none">
+      <circle cx="368" cy="56" r="45"/><circle cx="368" cy="56" r="80"/>
+      <circle cx="368" cy="56" r="117"/><circle cx="368" cy="56" r="153"/>
+      <path d="M368 0v150M215 56h285"/>
+    </g>
+    <path class="flow" d="M30 142 Q110 6 175 90 T350 70" stroke="#7DF3DD" stroke-width="2" fill="none"/>
+    <circle cx="175" cy="90" r="5" fill="#FFBC66"/>
+    <path d="M368 20q5 1 5 13v15l29 20v6l-29-10-2 18 9 7v4l-12-3-12 3v-4l9-7-2-18-29 10v-6l29-20V33q0-12 5-13" transform="rotate(52 368 56)" fill="#F4FEFF"/>
+  </svg>
