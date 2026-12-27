@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SkyWarden · From a box to a mask</title>
+  <link rel="icon" href="../../../skywarden/ui/mark.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; --mint: #78f2dc; --muted: #b4cbd9; --line: #245068; --panel: #0a2336; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; min-height: 100vh; color: #f2f9ff; font: 16px/1.5 system-ui, sans-serif;
+      background: radial-gradient(ellipse at 90% 0%, #104957, transparent 52%), #061728;
+    }
+    main { width: min(1440px, 94%); margin: auto; padding: clamp(1rem, 2vw, 2rem) 0; }
+    header, .brand, .toolbar, .timeline, .group, .links {
+      display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
+    }
+    header, .toolbar { justify-content: space-between; }
+    header { margin-bottom: 1.4rem; }
+    .brand img { width: 50px; height: 50px; }
+    .brand strong { display: block; font-size: 1.5rem; line-height: 1.1; letter-spacing: -.04em; }
+    small { color: var(--mint); font-size: .72rem; letter-spacing: .13em; font-weight: 700; }
+    h1 { font-size: clamp(1.75rem, 3vw, 2.55rem); line-height: 1.16; letter-spacing: -.04em; margin: 0; }
+    h2 { margin: .45rem .75rem .65rem; font-size: 1.08rem; }
+    p { color: var(--muted); margin: .45rem 0 1.2rem; }
+    a { color: var(--mint); text-underline-offset: .23em; }
+    .links { font-size: .94rem; gap: 1.2rem; }
+    .stage { display: grid; gap: 1.2rem; grid-template-columns: minmax(0, 1fr) minmax(287px, 24%); align-items: start; }
+    .film, nav { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+    .film:fullscreen { display: flex; flex-direction: column; border: none; border-radius: 0; }
+    .picture { width: min(100%, 102.4vh); margin: auto; aspect-ratio: 8/5; overflow: auto; background: #04121e; }
+    .film:fullscreen .picture { flex: 1; width: 100%; min-height: 0; }
+    video { display: block; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+    .picture.zoomed video { height: auto; max-width: none; }
+    .tools { padding: .7rem 1rem 1rem; font-size: .9rem; }
+    .timeline { gap: .8rem; flex-wrap: nowrap; }
+    #seek { cursor: pointer; flex: 1; min-width: 0; height: 24px; margin: 0; accent-color: var(--mint); }
+    output { color: #d8efff; font-variant-numeric: tabular-nums; }
+    .toolbar { margin-top: .45rem; }
+    .group { gap: .4rem; }
+    button, select { font: inherit; color: inherit; cursor: pointer; border: 1px solid #396579;
+      background: transparent; border-radius: 10px; padding: .46rem .76rem; }
+    select { background: #0b3043; }
+    button:hover, select:hover { background: #194358; border-color: #5497a8; }
+    #play { min-width: 4.6rem; background: var(--mint); color: #08263c; border-color: var(--mint); font-weight: 700; }
+    :focus-visible { outline: 3px solid #ffc272; outline-offset: 2px; }
+    nav { padding: .8rem; }
+    nav button { display: flex; gap: .85rem; width: 100%; text-align: left; padding: .85rem .6rem; align-items: center;
+      border-color: transparent; font-size: .95rem; }
+    nav button[aria-current] { background: #10434b; color: #b1fff4; border-color: #267d80; }
+    time { font: .92rem ui-monospace, monospace; color: #ffc579; }
+    #hint { padding: .6rem 0 0; font-size: .87rem; margin: 0; }
+    #error { color: #ffd393; padding: .8rem 1rem; }
+    footer { margin-top: 1rem; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 980px) {
+      .stage { grid-template-columns: 1fr; }
+      nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); }
+      h2 { grid-column: 1 / -1; }
+    }
+    @media (max-width: 610px) {
+      main { width: 94%; }
+      .tools, nav { padding: .65rem; }
+      .toolbar { gap: .6rem; }
+      .group { width: 100%; }
+      button, select { padding: .44rem .58rem; min-height: 40px; font-size: .85rem; }
+      .group button, .group select { flex: 1 0 auto; }
+      nav button { padding: .65rem; }
+    }
+    @media (max-width: 370px) {
+      .links { width: 100%; justify-content: space-between; gap: .3rem; font-size: .78rem; }
+      .group { gap: .24rem; }
+      .group button { padding-inline: .27rem; font-size: .81rem; }
+      #play { min-width: 3.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <img src="../../../skywarden/ui/mark.svg" alt="">
+        <div><small>AIRCRAFT DETECTION</small><strong>SkyWarden</strong></div>
+      </div>
+      <div class="links">
+        <a href="SkyWarden-demo.mp4" download>Download MP4</a>
+        <a href="../../guides/walkthrough.md#transcript">Transcript</a>
+      </div>
+    </header>
+    <h1>Where did the box go?</h1>
+    <p>Trace a prediction from a YOLO box to a SAM mask. Drag the timeline or choose a chapter to revisit a step.</p>
+    <div class="stage">
+      <section class="film" aria-label="Video walkthrough">
+        <div class="picture">
+          <video controls playsinline preload="metadata" poster="../screenshots/explorer.png" src="SkyWarden-demo.mp4"
+                 aria-label="SkyWarden walkthrough with narration and English captions">
+            <a href="SkyWarden-demo.mp4">Open the walkthrough video</a>
+          </video>
+        </div>
+        <div class="tools" hidden>
+          <div class="timeline">
+            <input type="range" id="seek" min="0" max="95" step="0.1" value="0" aria-label="Seek in the video">
+            <output id="clock" for="seek">0:00 / 1:35</output>
+          </div>
+          <div class="toolbar">
+            <div class="group">
+              <button type="button" id="play">Play</button>
+              <button type="button" data-step="-10" aria-label="Back ten seconds">−10 s</button>
+              <button type="button" data-step="10" aria-label="Forward ten seconds">+10 s</button>
+              <button type="button" id="stop">Stop</button>
+              <button type="button" id="sound">Mute</button>
+            </div>
+            <div class="group">
+              <select id="speed" aria-label="Playback speed">
+                <option value="0.75">0.75×</option><option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+              </select>
+              <select id="zoom" aria-label="Zoom">
+                <option value="1">Fit</option><option value="1.25">125%</option>
+                <option value="1.5">150%</option><option value="2">200%</option>
+              </select>
+              <button type="button" id="expand" hidden>Full screen</button>
+            </div>
+          </div>
+          <p id="hint" hidden>Scroll the enlarged video to inspect details. Choose Fit to see the whole frame.</p>
+        </div>
+        <p id="error" role="alert" hidden>Keep SkyWarden-demo.mp4 beside index.html, then reopen the player.</p>
+      </section>
+      <nav aria-label="Jump to a chapter">
+        <h2>Chapters</h2>
+        <button type="button" data-start="0"><time datetime="PT0S">0:00</time><span>Compare the original</span></button>
+        <button type="button" data-start="20.4"><time datetime="PT20S">0:20</time><span>Filter predictions</span></button>
+        <button type="button" data-start="32.55"><time datetime="PT32S">0:32</time><span>Isolate the mask</span></button>
+        <button type="button" data-start="39.22"><time datetime="PT39S">0:39</time><span>Upload a photo</span></button>
+        <button type="button" data-start="52.71"><time datetime="PT52S">0:52</time><span>Check and export</span></button>
+        <button type="button" data-start="66.02"><time datetime="PT66S">1:06</time><span>Measure coverage</span></button>
+        <button type="button" data-start="78.86"><time datetime="PT78S">1:18</time><span>Read the results</span></button>
+      </nav>
+    </div>
+    <footer>Recorded locally with YOLOv8m and SAM ViT-B. Processing waits are shortened. The detector metrics come from the saved validation run.</footer>
+  </main>
+  <script>
+    const find = selector => document.querySelector(selector);
+    const film = find(".film");
+    const picture = find(".picture");
+    const video = find("video");
+    const seek = find("#seek");
+    const zoom = find("#zoom");
+    const expand = find("#expand");
+    const chapters = [...document.querySelectorAll("[data-start]")];
+    const timestamp = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+    let dragging = false;
+    let selected;
+
+    function sync() {
+      const duration = Number.isFinite(video.duration) ? video.duration : 95;
+      const t = dragging ? Number(seek.value) : video.currentTime;
+      seek.max = duration;
+      if (!dragging) seek.value = t;
+      find("#clock").textContent = timestamp(t) + " / " + timestamp(duration);
+      seek.setAttribute("aria-valuetext", timestamp(t) + " of " + timestamp(duration));
+      find("#play").textContent = video.paused ? "Play" : "Pause";
+      find("#sound").textContent = video.muted ? "Unmute" : "Mute";
+      const active = chapters.filter(button => Number(button.dataset.start) <= t + .05).pop();
+      if (selected !== active) {
+        selected?.removeAttribute("aria-current");
+        active.setAttribute("aria-current", "step");
+        selected = active;
+      }
+    }
+    function play() {
+      video.play().catch(() => video.focus());
+    }
+    function goTo(time) {
+      video.currentTime = Math.min(Number(seek.max), Math.max(0, time));
+      sync();
+    }
+    function resize() {
+      const scale = Number(zoom.value);
+      const enlarged = scale > 1;
+      picture.classList.toggle("zoomed", enlarged);
+      find("#hint").hidden = !enlarged;
+      video.style.width = enlarged ? Math.max(picture.clientWidth, picture.clientHeight * 1.6) * scale + "px" : "100%";
+      picture.scrollLeft = (picture.scrollWidth - picture.clientWidth) / 2;
+      picture.scrollTop = (picture.scrollHeight - picture.clientHeight) / 2;
+    }
+    for (const button of chapters) {
+      button.onclick = () => {
+        goTo(Number(button.dataset.start));
+        play();
+        const rect = film.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > innerHeight) film.scrollIntoView({block: "center"});
+      };
+    }
+    for (const button of document.querySelectorAll("[data-step]")) {
+      button.onclick = () => goTo(video.currentTime + Number(button.dataset.step));
+    }
+    for (const event of ["timeupdate", "seeked", "loadedmetadata", "volumechange", "pause", "play"]) {
+      video.addEventListener(event, sync);
+    }
+    seek.onpointerdown = () => { dragging = true; };
+    seek.oninput = () => goTo(Number(seek.value));
+    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointercancel", () => { dragging = false; });
+    video.onclick = find("#play").onclick = () => video.paused ? play() : video.pause();
+    find("#stop").onclick = () => { video.pause(); goTo(0); };
+    find("#sound").onclick = () => { video.muted = !video.muted; };
+    find("#speed").onchange = event => { video.playbackRate = Number(event.target.value); };
+    zoom.onchange = resize;
+    expand.hidden = !document.fullscreenEnabled;
+    expand.onclick = () => document.fullscreenElement ? document.exitFullscreen() : film.requestFullscreen();
+    document.addEventListener("fullscreenchange", () => {
+      expand.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+      resize();
+    });
+    window.addEventListener("resize", resize);
+    video.onerror = () => { find("#error").hidden = false; };
+    if (video.error) video.onerror();
+    find(".tools").hidden = false;
+    video.controls = false;
+    sync();
+  </script>
+</body>
+</html>
