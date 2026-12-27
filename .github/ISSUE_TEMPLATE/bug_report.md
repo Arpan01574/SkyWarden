@@ -1,31 +1,18 @@
 ---
-name: Bug Report
-about: Create a report to help us improve SkyWarden
-title: "[BUG] "
+name: Bug report
+about: Report a reproducible problem with SkyWarden
+title: "[Bug] "
 labels: bug
-assignees: ''
 ---
 
-## Description
-A clear and concise description of what the bug is.
+## What happened?
 
-## Steps To Reproduce
-1. Run command '...'
-2. Upload image '...'
-3. See error
+Describe what you expected and what you observed. For security concerns, use the private reporting process in SECURITY.md.
 
-## Expected Behavior
-A clear and concise description of what you expected to happen.
+## Reproduction
 
-## Screenshots or Logs
-If applicable, add screenshots or paste terminal stack traces to help explain your problem.
+Identify where the problem occurred (local app, hosted app, GitHub video or offline player). Include the command or chapter time and steps to reproduce it. For an image, name the public sample, score threshold and whether **SAM masks ready** appeared.
 
-## Environment:
-- **OS:** (e.g. macOS 14 / Ubuntu 22.04 / Windows 11)
-- **Python Version:** (e.g. 3.10.12)
-- **PyTorch Version:** (e.g. 2.2.0)
-- **Ultralytics Version:** (e.g. 8.1.0)
-- **Hardware Acceleration:** (CUDA / MPS / CPU)
+## Environment
 
-## Additional Context
-Add any other context about the problem here.
+Include the OS and browser. For the app, add Python, Streamlit, PyTorch and Ultralytics versions, SAM variant and device. Remove secrets and private information from logs and screenshots.

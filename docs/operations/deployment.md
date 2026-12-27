@@ -30,13 +30,13 @@ ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912
 
 ## Streamlit deployment
 
-Use the repository branch containing this version, `app.py` as the entry point and Python 3.13. [packages.txt](../../packages.txt) lists Linux system libraries. The Python requirements select CPU wheels for Linux x86-64. Keep the entire [skywarden package](../../skywarden/), including the HTML and SVG files under `skywarden/ui/`, alongside `models/best.pt`, `samples/` and `.streamlit/config.toml`.
+The public Community Cloud app uses the `main` branch, `app.py` and Python 3.14. The local setup uses Python 3.13. [packages.txt](../../packages.txt) lists Linux system libraries. The Python requirements select CPU wheels for Linux x86-64. Keep the entire [skywarden package](../../skywarden/), including the HTML and SVG files under `skywarden/ui/`, alongside `models/best.pt`, `samples/` and `.streamlit/config.toml`.
 
 SkyWarden memory-maps compatible SAM checkpoints and [processes global attention heads sequentially on CPU](../architecture/pipeline.md#cpu-memory-use). The server still needs room for both models, image embeddings and concurrent sessions. If the host discards local files on restart, it may need to fetch SAM again. Confirm network access and writable storage before relying on a hosted instance. The [offline player](../assets/demo/index.html) works locally without the models.
 
 ## Verify a deployment
 
-The [verification workflow](../../.github/workflows/verify.yml) checks dependencies, starts each command with `--help` and runs the regression suite. Model accuracy evaluation stays manual. Streamlit deploys the branch configured in its hosting settings.
+The [verification workflow](../../.github/workflows/verify.yml) checks dependencies, starts each command with `--help` and runs the regression suite on Python 3.13 and 3.14. Model accuracy evaluation stays manual. Streamlit deploys the branch configured in its hosting settings.
 
 1. Open the deployed app in a signed-out browser. Choose **Banking turn** and look for **SAM masks ready**.
 2. Open **Mask**, then raise and lower **Minimum score**. Confirm the export controls follow the visible detections.

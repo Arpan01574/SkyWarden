@@ -1,14 +1,19 @@
-# Tested on Python 3.13. Use CPU wheels on the Linux x86-64 demo and CI.
+# Python 3.13 for local setup and 3.14 for the hosted runtime.
+# Select CPU wheels for Linux x86-64 on Streamlit Community Cloud and in CI.
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.14.1+cpu ; sys_platform == "linux" and platform_machine == "x86_64"
 torchvision==0.29.1+cpu ; sys_platform == "linux" and platform_machine == "x86_64"
 torch==2.14.1 ; sys_platform != "linux" or platform_machine != "x86_64"
 torchvision==0.29.1 ; sys_platform != "linux" or platform_machine != "x86_64"
-streamlit==1.66.0
+
+# Image processing and inference
 ultralytics==8.4.177
+segment-anything==1.0
 opencv-python==5.0.0.93
 numpy==2.5.4
 pillow==12.3.0
+
+# Interface and configuration
+streamlit==1.66.0
 python-dotenv==1.2.4
 PyYAML==6.0.3
-segment-anything==1.0

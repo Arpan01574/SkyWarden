@@ -18,6 +18,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
     env:
       PYTHONUTF8: "1"
       OMP_NUM_THREADS: "2"
@@ -31,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
           cache: pip
       - name: Install and check dependencies
         run: |
@@ -45,7 +49,7 @@ jobs:
       - name: Check the app, detector, data preparation and evaluation fixtures
         run: python -m unittest discover -s tests -v
       - name: Smoke test training stages on synthetic inputs
-        if: github.event_name == 'workflow_dispatch' && inputs.smoke_training
+        if: github.event_name == 'workflow_dispatch' && inputs.smoke_training && matrix.python == '3.13'
         run: python tests/smoke_training.py
 
   player:

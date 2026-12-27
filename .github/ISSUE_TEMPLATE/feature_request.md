@@ -1,20 +1,14 @@
 ---
-name: Feature Request
-about: Suggest an idea or capability enhancement for SkyWarden
-title: "[FEATURE] "
+name: Feature request
+about: Suggest a change to SkyWarden
+title: "[Feature] "
 labels: enhancement
-assignees: ''
 ---
 
-## Feature Description
-Is your feature request related to a problem or new capability? Please describe.
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## Use case
 
-## Proposed Solution
-A clear and concise description of what you want to happen.
+Describe the task and the affected step, such as uploading a photo, inspecting a mask, exporting measurements or preparing a dataset.
 
-## Alternative Approaches
-A clear and concise description of any alternative solutions or features you've considered.
+## Suggested change
 
-## Additional Context
-Add any other context, mockup images, or references about the feature request here.
+Explain the behavior you would like to see and how someone could verify it. If useful, include steps using a bundled sample. Keep private photos and datasets out of the request.
