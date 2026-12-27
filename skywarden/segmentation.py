@@ -4,6 +4,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
+from zipfile import is_zipfile
 
 import numpy as np
 from PIL import Image, ImageChops
@@ -71,9 +72,18 @@ def load_sam(checkpoint, variant, device):
     if device not in {"cpu", "cuda"} or (device == "cuda" and not torch.cuda.is_available()):
         raise ValueError("Choose CPU or an available CUDA device.")
     model = sam_model_registry[variant](checkpoint=None)
-    state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    model.load_state_dict(state, strict=True)
+    # File-backed tensors avoid keeping a second complete copy of the weights in RAM.
+    state = torch.load(
+        checkpoint, map_location="cpu", weights_only=True, mmap=is_zipfile(checkpoint)
+    )
+    model.load_state_dict(state, strict=True, assign=True)
     del state
+    if device == "cpu":
+        from .sam_cpu import SequentialHeadAttention
+
+        for block in model.image_encoder.blocks:
+            if block.window_size == 0:
+                block.attn = SequentialHeadAttention(block.attn)
     return model.eval().to(device)
 
 

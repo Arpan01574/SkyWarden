@@ -18,6 +18,22 @@ from skywarden.segmentation import combine_masks, segment_boxes
 
 
 class SegmentationTests(unittest.TestCase):
+    def test_cpu_global_attention_matches_sam(self):
+        import torch
+        from segment_anything.modeling.image_encoder import Attention
+
+        from skywarden.sam_cpu import SequentialHeadAttention
+
+        with torch.random.fork_rng(devices=[]), torch.inference_mode():
+            torch.manual_seed(42)
+            native = Attention(dim=32, num_heads=4, qkv_bias=True, use_rel_pos=True, input_size=(4, 5))
+            native.rel_pos_h.normal_()
+            native.rel_pos_w.normal_()
+            compact = SequentialHeadAttention(native)
+            self.assertEqual(native.state_dict().keys(), compact.state_dict().keys())
+            image = torch.randn(2, 4, 5, 32)
+            torch.testing.assert_close(compact(image), native(image))
+
     def test_reuse_only_verified_base_checkpoint(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "sam.pth"
