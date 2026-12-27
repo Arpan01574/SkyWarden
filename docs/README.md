@@ -17,7 +17,7 @@ The video and chapter player run in a browser without installing Python. For loc
 | Evaluate segmentation | [SAM with labeled boxes](guides/evaluation.md#sam-with-labeled-boxes) · [Full pipeline](guides/evaluation.md#full-pipeline) |
 | Inspect the original detector evidence | [Validation results](../README.md#8-validation-results) · [Archived plots](results/) |
 | Set up another machine or a server | [Checkpoints and deployment](operations/deployment.md) · [Troubleshooting](operations/troubleshooting.md) |
-| Verify a checkout | [30 regression tests](../README.md#9-verification) · [Python 3.13 and 3.14 runs](https://github.com/Arpan01574/SkyWarden/actions/workflows/verify.yml) · [Workflow source](../.github/workflows/verify.yml) |
+| Verify a checkout | [31 regression tests](../README.md#9-verification) · [Python 3.13 and 3.14 runs](https://github.com/Arpan01574/SkyWarden/actions/workflows/verify.yml) · [Workflow source](../.github/workflows/verify.yml) |
 | Check the public release | [Streamlit checks](operations/deployment.md#verify-a-deployment) · [Video playback](operations/deployment.md#demo-playback) |
 | Review or change the code | [Project structure](../README.md#project-structure) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md) |
 

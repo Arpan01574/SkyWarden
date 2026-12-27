@@ -5,6 +5,7 @@
 | Symptom | What to check |
 |---|---|
 | Community Cloud shows “Error running app” | Check the latest **Manage app** logs for a startup error. If a deployment stalls after installation, [reboot the app](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app/reboot-your-app) from the workspace, then try **Banking turn**. |
+| “Could not process this photo” | Try **Banking turn**. If the sample also fails, check the server logs for `Detection failed`. This happens before SAM starts. After a dependency update, use **Manage app → ⋮ → Reboot app** to restart the server. Refreshing the page leaves the server running. |
 | Missing detector | Check `models/best.pt` and the value of `YOLO_MODEL_PATH`. Use the actual checkpoint file. An HTML download or a Git LFS pointer cannot load. |
 | Incompatible labels | The detector must use the 77 [ordered class names](../../skywarden/data/common.py) and a detection head. |
 | First run waits at Preparing SAM | The default download needs network access to Meta's file server, write access to `models/` and space for a 375 MB file. Follow the [offline instructions](deployment.md#checkpoints) if needed. |

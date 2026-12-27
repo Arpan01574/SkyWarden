@@ -2,7 +2,9 @@
 
 [Play on GitHub](../../README.md#demo-video) · [Web player](https://arpan01574.github.io/SkyWarden/) · [Offline chapters](../assets/demo/index.html)
 
-The 95-second recording follows two photos through the local app. To repeat the steps, [start SkyWarden](../../README.md#2-quick-start). The recording shortens processing waits. Drag the GitHub player’s timeline to seek. In the local player, use **−10 s**, **+10 s** or the chapter list for smaller jumps.
+The 95-second demo follows two photos through YOLO detection, SAM segmentation and export. It was recorded locally with AI narration and captions. Processing waits are shortened.
+
+To follow along, [start SkyWarden](../../README.md#2-quick-start) and use the sample photos below.
 
 ## Follow the recording
 

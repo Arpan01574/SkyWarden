@@ -35,13 +35,7 @@ How much of a photograph does an aircraft occupy? A rectangular detection box in
 
 ## Demo video
 
-### Where did the box go?
-
-**1:35** · Drag the timeline to **0:20** to see why a detection disappears when the minimum score changes. At **0:32**, isolate the SAM mask. At **1:06**, compare the selected pixels with the exported measurements.
-
 https://github.com/user-attachments/assets/3ed936da-a2b4-403c-bc36-1584a4482152
-
-Recorded locally with real YOLO and SAM predictions, AI narration and captions. Processing waits are shortened.
 
 ---
 
@@ -192,11 +186,11 @@ The [evaluation guide](docs/guides/evaluation.md) shows how to use a separate te
 
 ## 9. Verification
 
-The **30 regression tests** cover the application, data pipeline and evaluation commands. [GitHub Actions](https://github.com/Arpan01574/SkyWarden/actions/workflows/verify.yml) reports the latest run. For model performance, see the [saved validation results](#8-validation-results).
+The **31 regression tests** cover the application, data pipeline and evaluation commands. [GitHub Actions](https://github.com/Arpan01574/SkyWarden/actions/workflows/verify.yml) reports the latest run. For model performance, see the [saved validation results](#8-validation-results).
 
 | Check | What it covers |
 | --- | --- |
-| [App](tests/test_app.py) | Upload limits, image conversion, detector label order, score changes, cached masks and downloads |
+| [App](tests/test_app.py) | YOLO inference on the default photo, upload limits, image conversion, label order, score changes, cached masks and downloads |
 | [Dataset](tests/test_data.py) | Matched files, normalized labels, reproducible splits and source preservation |
 | [Proposals](tests/test_proposals.py) | Existing labels and separation of training candidates from evaluation data |
 | [Segmentation](tests/test_segmentation.py) | Checkpoint integrity, CPU attention equivalence, box prompts, overlapping masks and export consistency |

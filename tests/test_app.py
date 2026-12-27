@@ -97,6 +97,17 @@ class AppTests(unittest.TestCase):
         self.assertEqual(model.task, "detect")
         self.assertIs(model, detector.load_detector(WEIGHTS, stat.st_mtime_ns, stat.st_size)[0])
 
+    def test_default_photo_reaches_segmentation_with_real_detector(self):
+        # The test checkpoint path keeps SAM offline while YOLO runs on the shipped photo.
+        app = self.start()
+        self.assertFalse(app.error)
+        _, image, boxes = app.session_state["prediction"]
+        self.assertEqual(image.mode, "RGB")
+        self.assertTrue(boxes)
+        self.assertEqual(boxes[0].label, "F16")
+        self.assertIn("SAM weights missing", app.warning[0].value)
+        self.assertEqual(len(app.get("download_button")), 2)
+
     def test_views_and_threshold_reuse_one_prediction(self):
         sample = detector.Detection("F16", 0.393, (12, 15, 102, 98))
         with patch.object(detector, "predict", return_value=[sample]) as predict:
