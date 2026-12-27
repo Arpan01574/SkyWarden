@@ -47,3 +47,44 @@ jobs:
       - name: Smoke test training stages on synthetic inputs
         if: github.event_name == 'workflow_dispatch' && inputs.smoke_training
         run: python tests/smoke_training.py
+
+  player:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.repository == 'Arpan01574/SkyWarden'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: skywarden-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            docs/assets
+            skywarden/ui
+      - uses: actions/configure-pages@v5
+      - name: Prepare the standalone chapter player
+        run: |
+          mkdir site
+          cp docs/assets/demo/SkyWarden-demo.mp4 docs/assets/screenshots/explorer.png skywarden/ui/mark.svg site/
+          sed -e 's|../../../skywarden/ui/mark.svg|mark.svg|g' \
+              -e 's|../screenshots/explorer.png|explorer.png|g' \
+              -e 's|../../guides/walkthrough.md|https://github.com/Arpan01574/SkyWarden/blob/main/docs/guides/walkthrough.md|g' \
+              docs/assets/demo/index.html > site/index.html
+          test -s site/SkyWarden-demo.mp4
+          grep -Fq 'src="SkyWarden-demo.mp4"' site/index.html
+          ! grep -Fq '../' site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Publish the demo
+        id: publish
+        uses: actions/deploy-pages@v4
