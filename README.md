@@ -34,9 +34,9 @@ Recorded in one Streamlit session with AI narration and English captions. Model 
 | Try the app | Explore the code | Review the evidence |
 | --- | --- | --- |
 | [Compare two photos](#product-tour) | [Architecture](#architecture) | [Validation results](#validation-results) |
-| [Filter a mixed result](#try-two-labels-in-one-frame) | [Data and training](#data-and-training) | [Verification](#verification) |
-| [Measure mask coverage](#mask-analysis) | [Project structure](#project-structure) | [Limits and privacy](#limitations-and-privacy) |
-| [Run locally](#quick-start) | [Contributors](#contributors) | [Licensing and reuse](#licensing-and-reuse) |
+| [Filter two boxes](#try-two-labels-in-one-frame) | [Tech stack](#tech-stack) | [Verification](#verification) |
+| [Measure mask coverage](#mask-analysis) | [Data and training](#data-and-training) | [Limits and privacy](#limitations-and-privacy) |
+| [Run locally](#quick-start) | [Project structure](#project-structure) | [Licensing and reuse](#licensing-and-reuse) |
 
 ## Product tour
 
@@ -142,7 +142,7 @@ The [CSV](docs/assets/exports/skywarden.csv) and [coverage panel](docs/assets/sc
 
 ## Architecture
 
-The Streamlit app has two entry points. A [timestamp link](https://skywarden.streamlit.app/?demo=51) plays the recording without loading either model. Uploading a photo runs the following pipeline.
+SkyWarden uses one Streamlit app for the [photo explorer](https://skywarden.streamlit.app/) and the [recorded walkthrough](https://skywarden.streamlit.app/?demo=51). The player opens the video without loading either model. Uploading a photo runs the following pipeline.
 
 ```mermaid
 flowchart LR
@@ -236,16 +236,45 @@ Tests use the bundled detector and controlled segmentation and evaluation fixtur
 
 ## Project structure
 
-| Path | Contents |
-| --- | --- |
-| [`app.py`](app.py) · [`.streamlit/`](.streamlit/) | Local and hosted launcher, theme and page settings |
-| [`interface/`](interface/) · [`interface/assets/`](interface/assets/) | [Video player](interface/demo.py), upload screen, results panel, session state and branding |
-| [`core/`](core/) | Model loading, detection, segmentation, rendering and training |
-| [`data/`](data/) | Class names, annotation conversion, split checks and proposals |
-| [`evaluation/`](evaluation/) | Offline detector and mask reports |
-| [`models/`](models/) · [`samples/`](samples/) | Detector checkpoint and photos for tests or manual upload |
-| [`docs/`](docs/README.md) | Guides, [recording](docs/assets/demo/), [example exports](docs/assets/exports/) and [historical plots](docs/results/) |
-| [`tests/`](tests/) · [`.github/`](.github/) | Regression tests and continuous integration |
+Start with [`app.py`](app.py). It opens the [photo workspace](interface/workspace.py) by default and the [video player](interface/demo.py) when the URL includes `?demo=`.
+
+```text
+SkyWarden/
+├── app.py                Streamlit entry point
+├── interface/
+│   ├── workspace.py      Photo upload and results
+│   ├── session.py        Predictions and mask cache
+│   ├── demo.py           Video and chapter links
+│   └── assets/           Header, logo and artwork
+├── core/
+│   ├── weights.py        Detector loading and checks
+│   ├── detector.py       Image checks and YOLO boxes
+│   ├── segmentation.py   SAM masks and overlays
+│   ├── sam_cpu.py        CPU attention for SAM
+│   ├── render.py         PNG and CSV exports
+│   └── train.py          Training and fine-tuning
+├── data/                 Class IDs, labels and splits
+├── evaluation/           Detector and mask metrics
+├── models/best.pt        Bundled YOLOv8m weights
+├── samples/              Photos for the walkthrough
+├── tests/                Regression and smoke tests
+├── docs/
+│   ├── README.md         Documentation index
+│   ├── guides/           Walkthrough, data and testing
+│   ├── architecture/     Pipeline and export formats
+│   ├── operations/       Setup and troubleshooting
+│   ├── assets/           Demo, screenshots and exports
+│   ├── results/          Training and validation plots
+│   └── licenses/         Third-party license text
+├── .github/workflows/    Automated checks
+├── .streamlit/           Theme and page settings
+├── requirements.txt      Python dependencies
+└── packages.txt          Linux system libraries
+```
+
+**Follow one upload** · [Detect aircraft](core/detector.py) → [Look up the label](data/common.py) → [Trace the outline](core/segmentation.py) → [Export the result](core/render.py)
+
+[Sample photos](samples/) · [Example exports](docs/assets/exports/) · [Training plots](docs/results/) · [Documentation index](docs/README.md)
 
 ## Limitations and privacy
 
@@ -254,19 +283,9 @@ Tests use the bundled detector and controlled segmentation and evaluation fixtur
 - SAM’s quality value is an internal estimate and can exceed 1. Measuring overlap requires a labeled reference mask.
 - The hosted app processes uploads on the server. For private photos, use the local installation.
 
-## Contributors
-
-The [project history](https://github.com/Arpan01574/SkyWarden/commits/main/) includes work from the [original SkyWarden team](https://github.com/ashishsps20/SkyWarden/blob/84aea6c98d82f25cb6035539574df34dae0e2f72/README.md#contributors).
-
-| Contributor | Contributions |
-| --- | --- |
-| [Ashish Gautam](https://github.com/ashishsps20) | Original project, sample images and YOLO training scripts |
-| [Arpan Pethkar](https://github.com/Arpan01574) | Data preparation, Streamlit app, mask analysis, tests and demo |
-| [Alok Shukla](https://github.com/alok027-glitch) | Dataset and architecture guides, troubleshooting, contribution guidelines and issue templates |
-
 ## Licensing and reuse
 
-SkyWarden has no repository-wide license. The [upstream project](https://github.com/ashishsps20/SkyWarden/blob/84aea6c98d82f25cb6035539574df34dae0e2f72/README.md#license) specifies no license for its contributors’ work. This fork grants no additional rights to that material. Existing licenses and permissions remain in effect.
+SkyWarden has no repository-wide license. The [upstream project](https://github.com/ashishsps20/SkyWarden/blob/84aea6c98d82f25cb6035539574df34dae0e2f72/README.md#license) also specifies no license. This fork grants no additional rights to upstream material. Existing licenses and permissions remain in effect.
 
 | Component | Source and terms |
 | --- | --- |
