@@ -23,9 +23,9 @@
 
 ## Demo playback
 
-- Open the [rendered README](../../README.md#demo-video) on GitHub. The bare attachment URL may return 404 even when the embedded player works. Use the [chapter player](https://arpan01574.github.io/SkyWarden/) if your Markdown viewer shows only text.
-- A [timestamp link](https://arpan01574.github.io/SkyWarden/#t=51) opens at the selected time. Press **Play** to start with sound. Check **Unmute** and your browser’s audio settings if needed.
-- If the README and Pages show different recordings, check the [latest workflow](https://github.com/Arpan01574/SkyWarden/actions/workflows/verify.yml) and reload after the player job finishes.
+- Open the [rendered README](../../README.md#demo-video) on GitHub. The bare attachment URL may return 404 even when the embedded player works. Use the [Streamlit player](https://skywarden.streamlit.app/?demo=0) if your Markdown viewer shows only text.
+- A [timestamp link](https://skywarden.streamlit.app/?demo=51) opens at the selected time. Press **Play** to start with sound. Check **Unmute** and your browser’s audio settings if needed.
+- If the README and Streamlit show different recordings, check the [replacement checklist](deployment.md#replace-the-recording). The attachment and the repository MP4 are separate copies.
 - In a local copy, open [index.html](../assets/demo/index.html) in a browser. Keep `SkyWarden-demo.mp4` and `poster.jpg` beside it. Choose **Fit** to return from a zoomed view.
 - If your browser cannot play the MP4, open the [transcript](../guides/walkthrough.md#transcript) or use an H.264-capable video player.
 

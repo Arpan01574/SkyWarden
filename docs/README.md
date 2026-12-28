@@ -2,12 +2,12 @@
 
 [Watch the 1:48 demo](../README.md#demo-video) · [Try the Streamlit app](https://skywarden.streamlit.app/) · [Run locally](../README.md#quick-start)
 
-Watch the [Friend result](https://arpan01574.github.io/SkyWarden/#t=10), [Enemy warning](https://arpan01574.github.io/SkyWarden/#t=51) or [two-photo test](https://arpan01574.github.io/SkyWarden/#t=81) in a browser. The recording and chapter player work without Python. For local inference, use Python 3.13, the bundled YOLO detector and the [verified SAM ViT-B checkpoint](operations/deployment.md#checkpoints).
+Watch the [Friend result](https://skywarden.streamlit.app/?demo=10), [Enemy warning](https://skywarden.streamlit.app/?demo=51) or [two-photo test](https://skywarden.streamlit.app/?demo=81) in a browser. The recording and hosted player work without a local Python installation. For local inference, use Python 3.13, the bundled YOLO detector and the [verified SAM ViT-B checkpoint](operations/deployment.md#checkpoints).
 
 | I want to… | Where to start |
 | --- | --- |
 | Repeat the three uploads | [Illustrated walkthrough](guides/walkthrough.md) · [Transcript](guides/walkthrough.md#transcript) |
-| Watch or seek to a chapter | [Web player](https://arpan01574.github.io/SkyWarden/) · [Offline player](assets/demo/index.html) · [MP4](assets/demo/SkyWarden-demo.mp4) |
+| Watch or seek to a chapter | [Streamlit player](https://skywarden.streamlit.app/?demo=0) · [Offline instructions](operations/deployment.md#demo-playback) · [MP4](assets/demo/SkyWarden-demo.mp4) |
 | Interpret the alert | [Type lookup and priority](architecture/pipeline.md#how-the-alert-changes) · [Example predictions](guides/walkthrough.md#recorded-results) |
 | Understand how a detection prompts SAM | [Image and box coordinates](architecture/pipeline.md#one-coordinate-system) · [Session caching](architecture/pipeline.md#session-boundaries) |
 | Check the demo measurements | [Side-by-side comparison](../README.md#mask-analysis) · [CSV](assets/exports/skywarden.csv) · [Verify the pixel count](guides/walkthrough.md#verify-the-pixel-count) |

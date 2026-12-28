@@ -8,6 +8,8 @@ SkyWarden uses the [77 labels](#aircraft-class-ids) stored in the [bundled detec
 
 The [earlier SkyWarden README](https://github.com/Arpan01574/SkyWarden/blob/c49337dbf2f958597d9da355f011c7180f22cac0/README.md) names this dataset. The original training split manifest is unavailable, so the exact training images cannot be verified from this checkout.
 
+[Kaggle’s dataset metadata](https://www.kaggle.com/api/v1/datasets/view/a2015003713/militaryaircraftdetectiondataset) lists the license for version 105 as `Unknown`. Confirm the terms for the particular images and annotations you intend to redistribute. The checkpoint’s [license metadata](../../README.md#licensing-and-reuse) does not establish those rights.
+
 | Evidence | What it establishes |
 | --- | --- |
 | Checkpoint metadata | Each detection includes a predicted type, a score and a bounding box. |

@@ -26,6 +26,12 @@ def launch():
 
 if __name__ == "__main__":
     launch()
-    from interface.workspace import main
+    import streamlit as st
+
+    # The recording needs no model imports or downloads.
+    if "demo" in st.query_params:
+        from interface.demo import main
+    else:
+        from interface.workspace import main
 
     main()

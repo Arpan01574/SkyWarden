@@ -1,8 +1,8 @@
 <div align="center">
   <img src="interface/assets/mark.svg" width="68" height="68" alt="">
   <h1>SkyWarden</h1>
-  <p><strong>Aircraft detection and segmentation from a single photo.</strong><br>
-  Explore 77 aircraft types, trace an aircraft’s outline and see why the app assigns a Friend or Enemy label.</p>
+  <p><strong>Find aircraft in a photo and trace their outlines.</strong><br>
+  Inspect predictions across 77 aircraft types, compare boxes with masks and export the results.</p>
   <p>
     <a href="models/best.pt"><img src="https://img.shields.io/badge/YOLOv8m-77_types-0B3B56" alt="YOLOv8m with 77 aircraft types"></a>
     <a href="core/segmentation.py"><img src="https://img.shields.io/badge/Segment_Anything-ViT--B-08786C" alt="Segment Anything ViT-B"></a>
@@ -14,35 +14,35 @@
 
   <p>
     <a href="https://skywarden.streamlit.app/"><strong>Open the live app</strong></a> ·
-    <a href="#demo-video">Demo video</a> ·
+    <a href="#demo-video">Watch the demo</a> ·
     <a href="#product-tour">Product tour</a> ·
-    <a href="#quick-start">Quick start</a> ·
-    <a href="#mask-analysis">Mask analysis</a><br>
-    <a href="#architecture">Architecture</a> ·
-    <a href="#data-and-training">Data and training</a> ·
-    <a href="#validation-results">Results</a> ·
-    <a href="#verification">Verification</a> ·
+    <a href="#quick-start">Run locally</a> ·
     <a href="docs/README.md">Documentation</a>
   </p>
 </div>
 
 ## Demo video
 
-**1:48 · What turns the warning red?** Follow a photo through detection, mask generation and export. Switch photos at **0:51** to see the Enemy alert. At **1:21**, watch the same slider filter two predictions in one frame.
+**1:48 · Why does the warning stay red when one box disappears?** Watch the app draw two boxes, then move the score slider to see which prediction controls the banner.
 
 https://github.com/user-attachments/assets/ec213543-10ad-475e-a8d0-3caf2220cd9c
 
-[Open the chapter player](https://arpan01574.github.io/SkyWarden/) · [0:32 Coverage](https://arpan01574.github.io/SkyWarden/#t=32) · [0:51 Enemy alert](https://arpan01574.github.io/SkyWarden/#t=51) · [1:21 Both labels](https://arpan01574.github.io/SkyWarden/#t=81) · [Transcript](docs/guides/walkthrough.md#transcript) · [Download MP4](https://arpan01574.github.io/SkyWarden/SkyWarden-demo.mp4)
+[Watch on Streamlit](https://skywarden.streamlit.app/?demo=0) · [0:32 Measure coverage](https://skywarden.streamlit.app/?demo=32) · [0:51 See the alert](https://skywarden.streamlit.app/?demo=51) · [1:21 Filter two boxes](https://skywarden.streamlit.app/?demo=81)
 
-Recorded in one local Streamlit session with the bundled detector and SAM ViT-B. The walkthrough includes AI narration, English captions and shortened model waits. To watch offline, open [index.html](docs/assets/demo/index.html) from a local copy.
+Recorded in one Streamlit session with AI narration and English captions. Model waits are shortened. [Read the transcript](docs/guides/walkthrough.md#transcript) · [Download the MP4](https://raw.githubusercontent.com/Arpan01574/SkyWarden/main/docs/assets/demo/SkyWarden-demo.mp4) · [Offline instructions](docs/operations/deployment.md#demo-playback)
+
+| Try the app | Explore the code | Review the evidence |
+| --- | --- | --- |
+| [Compare two photos](#product-tour) | [Architecture](#architecture) | [Validation results](#validation-results) |
+| [Filter a mixed result](#try-two-labels-in-one-frame) | [Data and training](#data-and-training) | [Verification](#verification) |
+| [Measure mask coverage](#mask-analysis) | [Project structure](#project-structure) | [Limits and privacy](#limitations-and-privacy) |
+| [Run locally](#quick-start) | [Contributors](#contributors) | [Licensing and reuse](#licensing-and-reuse) |
 
 ## Product tour
 
-### Why the banner changes
+Save [be200.jpg](samples/be200.jpg) and [us2.jpg](samples/us2.jpg). Open the [live app](https://skywarden.streamlit.app/), select **Upload** and choose the first photo. When **SAM masks ready** appears, use **+** to switch to the second photo. Use **×** to clear the results.
 
-YOLO predicts an aircraft type and a score. SkyWarden looks up the type in a [fixed list](docs/guides/dataset.md#friend-and-enemy-categories) of **42 Friend** and **35 Enemy** classes. The alert reflects the detections that meet the current cutoff.
-
-**Friend and Enemy are demonstration labels.** A photograph cannot establish who operates the aircraft, its intent or whether a situation is safe. Even a high-scoring prediction can be wrong.
+> **Friend and Enemy are demo labels.** YOLO predicts a type. A [fixed lookup](docs/guides/dataset.md#friend-and-enemy-categories) assigns 42 types to Friend and 35 to Enemy. The label cannot establish who operates an aircraft, its intent or whether a situation is safe.
 
 <table>
   <thead>
@@ -63,21 +63,41 @@ YOLO predicts an aircraft type and a score. SkyWarden looks up the type in a [fi
   </tbody>
 </table>
 
-Use **+** to switch photos or **×** to clear the upload. The sample filenames differ from the predicted labels. Neither sample has a verified annotation. The model reads the pixels and ignores the filename.
+**Why does `be200.jpg` say An72?** The detector reads the pixels and ignores the filename. Neither sample has a verified type label. Select a screenshot to enlarge it or the score below it to inspect the exported CSV.
 
 ### Try two labels in one frame
 
-Upload [paired.png](samples/paired.png), a test sheet made from two separate photos. At **25%**, both boxes appear. The red warning takes priority while any Enemy prediction is visible. Move **Minimum score** to **80%**. The green box disappears and the red one remains. At **100%** neither prediction qualifies, so the alert and downloads disappear.
+Upload [paired.png](samples/paired.png), a test sheet made from two separate photos. Move **Minimum score** without changing the upload. The banner stays red while any visible box has the Enemy label.
 
 [![Two photos side by side with U2 marked Enemy at 97.8% and F16 marked Friend at 64.5%. The summary counts one of each.](docs/assets/screenshots/paired.png)](docs/assets/screenshots/paired.png)
 
-Return to **25%** and open **Explore mask coverage**. The [binary mask](docs/assets/exports/paired/skywarden-mask.png) has gaps in the left aircraft even though YOLO scored the box at **97.8%**. The [CSV](docs/assets/exports/paired/skywarden.csv) records each mask separately. A detection score and a pixel count answer different questions.
+| Minimum score | Visible predictions | What changes |
+| ---: | --- | --- |
+| **25%** | U2 · 97.8% and F16 · 64.5% | The red banner counts one Enemy and one Friend. |
+| **80%** | U2 · 97.8% | The green box drops out. The red banner remains and the CSV has one row. |
+| **100%** | None | The app hides the alert, masks and downloads. |
 
-[Repeat the walkthrough](docs/guides/walkthrough.md) · [Read the export fields](docs/architecture/pipeline.md#reading-the-exports)
+Return to **25%** and open **Explore mask coverage**. In the [binary mask](docs/assets/exports/paired/skywarden-mask.png), the aircraft on the left has gaps through its body and wings. The 97.8% score describes the detection. It tells you little about how well the mask follows the outline.
+
+<details>
+<summary><strong>Match the numbered boxes to the CSV and aircraft class IDs</strong></summary>
+
+The [CSV](docs/assets/exports/paired/skywarden.csv) numbers visible boxes from 1 for each photo. A [class ID](docs/guides/dataset.md#aircraft-class-ids) is the type’s fixed position in the detector’s label list, starting at 0. The CSV stores the type name.
+
+| Box and CSV `id` | Predicted type | Class ID | Mask pixels |
+| ---: | --- | ---: | ---: |
+| 1 | U2 · Enemy | 67 | 19,392 |
+| 2 | F16 · Friend | 27 | 40,079 |
+
+[Compare all three samples](docs/guides/walkthrough.md#recorded-results) · [Read the export fields](docs/architecture/pipeline.md#reading-the-exports)
+
+</details>
 
 ## Quick start
 
-Use Python 3.13 locally. Both models support CPU inference. The initial install needs internet access for packages and the SAM checkpoint.
+**In a browser** · Open [SkyWarden](https://skywarden.streamlit.app/) and upload [a sample photo](samples/be200.jpg). The hosted app processes images on its server. For private photos, run the app locally.
+
+**On your computer** · Use Python 3.13. A CPU is enough for both models. The first setup needs internet access for the packages and SAM weights.
 
 ```bash
 git clone https://github.com/Arpan01574/SkyWarden.git
@@ -93,7 +113,10 @@ python -m core.segmentation --download
 python -m streamlit run app.py
 ```
 
-Open the local URL and choose **Upload**. To repeat the walkthrough, select [`samples/be200.jpg`](samples/be200.jpg). The uploader accepts one JPEG, PNG, BMP or TIFF up to 20 MB, 20 megapixels and 8,192 pixels per side. Removing the photo clears its results. On later visits, `python app.py` also starts the app using the project environment.
+Open the local URL printed by Streamlit. Upload one JPEG, PNG, BMP or TIFF up to 20 MB, 20 megapixels and 8,192 pixels per side. On later visits, `python app.py` also starts the app using the project environment.
+
+<details>
+<summary><strong>Model downloads, offline setup and troubleshooting</strong></summary>
 
 | Model | How it is loaded |
 | --- | --- |
@@ -102,20 +125,24 @@ Open the local URL and choose **Upload**. To repeat the walkthrough, select [`sa
 
 [Checkpoint paths and devices](docs/operations/deployment.md#checkpoints) · [Deployment checks](docs/operations/deployment.md#verify-a-deployment) · [Troubleshooting](docs/operations/troubleshooting.md)
 
+</details>
+
 ## Mask analysis
 
-Choose **Original** for the source, **Compare** for a side-by-side view or **Mask** for the selected pixels. On `be200.jpg`, the rectangle covers **50.1%** of the frame because it includes sky. The mask covers **17.8%**.
+**How much of the photo does the aircraft occupy?** On `be200.jpg`, the box covers **50.1%** of the frame because it includes sky. SAM selects **17.8%**. Choose **Compare** to see the original beside the overlay, then **Mask** to see which pixels count.
 
 | [Original photo](samples/be200.jpg) | [Detection and overlay](docs/assets/exports/skywarden.png) | [Binary SAM mask](docs/assets/exports/skywarden-mask.png) |
 | :---: | :---: | :---: |
 | ![Uploaded side view](samples/be200.jpg) | ![YOLO box and segmented aircraft in green](docs/assets/exports/skywarden.png) | ![White pixels marking the selected area](docs/assets/exports/skywarden-mask.png) |
 | 513 × 345 pixels | 88,740 pixels in the box | 31,483 pixels in the mask |
 
-The [CSV](docs/assets/exports/skywarden.csv) reports `mask_pixels = 31483`. The white area in the PNG gives the same count. Dividing by **176,985** total pixels gives **17.8% coverage**. When masks overlap, SkyWarden counts shared pixels once in the frame total and keeps each object's area in its own CSV row.
+The [CSV](docs/assets/exports/skywarden.csv) and [coverage panel](docs/assets/screenshots/coverage.png) agree. **31,483 white pixels ÷ 176,985 total pixels = 17.8%**. If two masks overlap, SkyWarden counts the shared pixels once in the frame total and keeps each object's area in its own CSV row.
 
-[Verify the count with Pillow](docs/guides/walkthrough.md#verify-the-pixel-count) · [View the coverage panel](docs/assets/screenshots/coverage.png) · [Export fields](docs/architecture/pipeline.md#reading-the-exports)
+[Verify the count with Pillow](docs/guides/walkthrough.md#verify-the-pixel-count) · [Export fields](docs/architecture/pipeline.md#reading-the-exports)
 
 ## Architecture
+
+The Streamlit app has two entry points. A [timestamp link](https://skywarden.streamlit.app/?demo=51) plays the recording without loading either model. Uploading a photo runs the following pipeline.
 
 ```mermaid
 flowchart LR
@@ -131,13 +158,15 @@ flowchart LR
     F --> H[PNG and CSV]
 ```
 
-| Stage | Implementation | Responsibility |
+### Tech stack
+
+| Stage | Tools and code | What happens |
 | --- | --- | --- |
-| Prepare | [Image loader](core/detector.py) | Validate the upload, apply orientation and limit the long edge to 2,048 pixels. |
-| Detect | [Model loader](core/weights.py) · [Detector](core/detector.py) | Validate the checkpoint and label order, predict type, score and bounds in one pass, and map each class to **Friend** (42), **Enemy** (35) or **Unknown**. |
-| Segment | [SAM](core/segmentation.py) · [CPU attention](core/sam_cpu.py) | Encode the photo once and use each box as a prompt. On CPU, process global attention heads sequentially to reduce peak memory. |
-| Inspect | [Workspace](interface/workspace.py) · [Session](interface/session.py) | Reuse the current prediction and masks as the viewer changes the cutoff and view, keeping alerts and counts in sync. |
-| Export | [Renderer](core/render.py) | Draw green/red/slate overlays by allegiance and save a segmented PNG, binary mask and per-detection CSV including `allegiance`. |
+| Prepare | [Pillow](core/detector.py) | Validate the image, apply its orientation and limit the long edge to 2,048 pixels. |
+| Detect | [YOLOv8m](core/weights.py) · [PyTorch](core/detector.py) | Predict box coordinates, type and score. The [lookup](data/common.py) assigns Friend, Enemy or Unknown. |
+| Segment | [SAM ViT-B](core/segmentation.py) · [CPU attention](core/sam_cpu.py) | Encode the photo once, then use each box as a prompt. On CPU, process attention heads one at a time to reduce peak memory. |
+| Inspect | [Streamlit](interface/workspace.py) · [Session state](interface/session.py) | Reuse predictions and masks as the slider changes. Update the banner, boxes and counts together. |
+| Export | [Pillow and CSV](core/render.py) | Save the overlay, binary mask and one row per visible detection. |
 
 When no detection meets the cutoff, the app hides the mask, alerts and exports. If SAM cannot finish, the interface labels the box preview and withholds the mask and segmented image. See the [pipeline guide](docs/architecture/pipeline.md) for failure handling and cache boundaries.
 
@@ -156,7 +185,7 @@ The full-image converter uses an approximate 70/20/10 training, validation and t
 
 ## Validation results
 
-The bundled detector has **25,900,903 parameters** and a 20-epoch training history. The checkpoint summary and the final epoch record slightly different validation scores.
+These are historical results from a 20-epoch training run with **25,900,903 parameters**. The saved checkpoint and the last epoch report slightly different scores. The original split manifest is unavailable. Independent detector performance and SAM mask accuracy remain unmeasured.
 
 | Detection metric | Saved checkpoint | Final history row |
 |---|---:|---:|
@@ -164,8 +193,6 @@ The bundled detector has **25,900,903 parameters** and a 20-epoch training histo
 | Recall | **67.908%** | 69.346% |
 | mAP at IoU 0.50 | **76.219%** | 76.086% |
 | mAP at IoU 0.50–0.95 | **70.456%** | 70.157% |
-
-These are historical detector validation scores. The original split manifest is unavailable. Independent detector performance and SAM mask accuracy remain unmeasured.
 
 The [evaluation guide](docs/guides/evaluation.md) shows how to use a separate test set, measure mask IoU and Dice, and distinguish errors in detection from errors in segmentation.
 
@@ -185,35 +212,40 @@ The [evaluation guide](docs/guides/evaluation.md) shows how to use a separate te
 
 ## Verification
 
-Run the regression suite from the project root after installing the dependencies.
+[GitHub Actions](.github/workflows/verify.yml) checks dependencies, seven command-line entry points and the regression suite on Python 3.13 and 3.14. To run the tests locally, start in the project root after installing the dependencies.
 
 ```bash
 python -m pip check
 python -m unittest discover -s tests -v
 ```
 
+<details>
+<summary><strong>What the tests cover</strong></summary>
+
 | Suite | Coverage |
 | --- | --- |
-| [App](tests/test_app.py) | Local startup, upload limits, invalid replacements, repeat uploads, real YOLO inference, cached views, mixed alerts, score filtering and filename-independent results |
+| [App](tests/test_app.py) | Demo timestamps, return to upload, local startup, photo replacement, real YOLO inference, cached views, mixed alerts and score filtering |
 | [Data](tests/test_data.py) · [Proposals](tests/test_proposals.py) | File pairs, normalized labels, split isolation, source preservation and proposal review |
 | [Segmentation](tests/test_segmentation.py) | Checkpoint validation, CPU attention equivalence, box prompts, overlapping masks and exports |
 | [Demo exports](tests/test_demo.py) | Saved CSV schema, type mappings, image dimensions and white pixel counts for the three recorded inputs |
 | [Evaluation](tests/test_evaluation.py) | Held-out splits, mask alignment, IoU, Dice, missed detections and false positives |
 
-[GitHub Actions](.github/workflows/verify.yml) checks dependencies, seven command-line entry points and the regression suite on Python 3.13 and 3.14. Tests use the bundled detector and controlled segmentation and evaluation fixtures. The [recorded walkthrough](#demo-video) uses the real SAM ViT-B weights.
+Tests use the bundled detector and controlled segmentation and evaluation fixtures. The [recorded walkthrough](#demo-video) uses the real SAM ViT-B weights.
+
+</details>
 
 ## Project structure
 
 | Path | Contents |
 | --- | --- |
 | [`app.py`](app.py) · [`.streamlit/`](.streamlit/) | Local and hosted launcher, theme and page settings |
-| [`interface/`](interface/) · [`interface/assets/`](interface/assets/) | Upload screen, results panel, session state and branding |
+| [`interface/`](interface/) · [`interface/assets/`](interface/assets/) | [Video player](interface/demo.py), upload screen, results panel, session state and branding |
 | [`core/`](core/) | Model loading, detection, segmentation, rendering and training |
 | [`data/`](data/) | Class names, annotation conversion, split checks and proposals |
 | [`evaluation/`](evaluation/) | Offline detector and mask reports |
 | [`models/`](models/) · [`samples/`](samples/) | Detector checkpoint and photos for tests or manual upload |
 | [`docs/`](docs/README.md) | Guides, [recording](docs/assets/demo/), [example exports](docs/assets/exports/) and [historical plots](docs/results/) |
-| [`tests/`](tests/) · [`.github/`](.github/) | Regression tests, verification and demo publishing |
+| [`tests/`](tests/) · [`.github/`](.github/) | Regression tests and continuous integration |
 
 ## Limitations and privacy
 
@@ -221,5 +253,27 @@ python -m unittest discover -s tests -v
 - The **Friend / Enemy** label depends on the predicted type. Different types can share a label, so a type error can either change the label or go unnoticed. Use the app for visual exploration only.
 - SAM’s quality value is an internal estimate and can exceed 1. Measuring overlap requires a labeled reference mask.
 - The hosted app processes uploads on the server. For private photos, use the local installation.
+
+## Contributors
+
+The [project history](https://github.com/Arpan01574/SkyWarden/commits/main/) includes work from the [original SkyWarden team](https://github.com/ashishsps20/SkyWarden/blob/84aea6c98d82f25cb6035539574df34dae0e2f72/README.md#contributors).
+
+| Contributor | Contributions |
+| --- | --- |
+| [Ashish Gautam](https://github.com/ashishsps20) | Original project, sample images and YOLO training scripts |
+| [Arpan Pethkar](https://github.com/Arpan01574) | Data preparation, Streamlit app, mask analysis, tests and demo |
+| [Alok Shukla](https://github.com/alok027-glitch) | Dataset and architecture guides, troubleshooting, contribution guidelines and issue templates |
+
+## Licensing and reuse
+
+SkyWarden has no repository-wide license. The [upstream project](https://github.com/ashishsps20/SkyWarden/blob/84aea6c98d82f25cb6035539574df34dae0e2f72/README.md#license) specifies no license for its contributors’ work. This fork grants no additional rights to that material. Existing licenses and permissions remain in effect.
+
+| Component | Source and terms |
+| --- | --- |
+| YOLO and [`models/best.pt`](models/best.pt) | The checkpoint records Ultralytics 8.3.73 and AGPL-3.0. The [training code](https://github.com/ultralytics/ultralytics/blob/v8.3.73/ultralytics/engine/trainer.py) writes that field automatically. See the [AGPL-3.0 text](docs/licenses/Ultralytics-AGPL-3.0.txt) and [Ultralytics licensing terms](https://www.ultralytics.com/license). |
+| Segment Anything | Meta publishes the [SAM model under Apache 2.0](https://github.com/facebookresearch/segment-anything#license). SkyWarden downloads its weights separately. |
+| Photos, results and demo | The three JPEGs in [samples](samples/) and the [archived results](docs/results/) come from [upstream](https://github.com/ashishsps20/SkyWarden/tree/84aea6c98d82f25cb6035539574df34dae0e2f72). No separate redistribution grant was found for the images. Check the image rights before reusing the photos, validation examples, test sheet, overlays, screenshots or recording. |
+
+See [dataset provenance](docs/guides/dataset.md#source-and-label-provenance) for the training data and its separate terms.
 
 [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Security and private reporting](SECURITY.md)

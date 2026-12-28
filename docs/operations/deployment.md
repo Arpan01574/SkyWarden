@@ -46,14 +46,14 @@ The [verification workflow](../../.github/workflows/verify.yml) checks dependenc
 
 ## Demo playback
 
-The README embeds a GitHub video attachment. The [chapter player](https://arpan01574.github.io/SkyWarden/) serves the same MP4 from GitHub Pages. Neither requires a running Streamlit server.
+Streamlit is the only hosted deployment. The [verification workflow](../../.github/workflows/verify.yml) runs tests. Community Cloud serves the [photo explorer](https://skywarden.streamlit.app/) and the [video player](https://skywarden.streamlit.app/?demo=0) from the same app. The player opens the bundled MP4 without loading YOLO or SAM. Append `?demo=81` to start at 1:21. Choose **Try a photo** to return to the uploader.
 
-The [workflow](../../.github/workflows/verify.yml) publishes the player after both Python jobs pass on `main` in `Arpan01574/SkyWarden`. Use **Settings → Pages → GitHub Actions** as the publishing source. The job copies `index.html`, `SkyWarden-demo.mp4`, `poster.jpg` and the logo. It rewrites the logo and transcript paths in the deployed copy. The local player uses the repository paths.
+GitHub plays the matching attachment directly in the [README](../../README.md#demo-video). To use the chapter buttons offline, open [index.html](../assets/demo/index.html) in a local clone. Keep the poster and MP4 beside it. The offline player accepts a fragment such as `index.html#t=51`.
 
 ### Replace the recording
 
 1. Record the current interface using shareable inputs and both checkpoints. Keep inference waits and any edits clear in the walkthrough. Save the real downloads for comparison.
 2. Replace the [MP4 and poster](../assets/demo/) in place. Encode H.264 video with AAC sound and put the MP4 index before the media data for faster seeking. Check the [GitHub upload limits](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files).
-3. Update chapter offsets, duration, [transcript](../guides/walkthrough.md#transcript), screenshots and [example files](../assets/exports/). Use `#t=` followed by elapsed seconds for player links.
+3. Update chapter offsets, duration, [transcript](../guides/walkthrough.md#transcript), screenshots and [example files](../assets/exports/). Update the duration in [the Streamlit player](../../interface/demo.py) and the offline timeline. Use `?demo=` followed by elapsed seconds in hosted links.
 4. Upload the MP4 as a GitHub attachment and put its URL on its own line under [Demo video](../../README.md#demo-video). Keep one active recording. Check the rendered README while signed out, including audio and a seek near the end.
-5. After Pages publishes, test a [direct chapter link](https://arpan01574.github.io/SkyWarden/#t=81), the timeline and the offline HTML. Compare the published MP4 with the checked-in file.
+5. Test [the mixed example at 1:21](https://skywarden.streamlit.app/?demo=81), the return to the uploader and the offline controls. Check that the video in the README matches the checked-in MP4.

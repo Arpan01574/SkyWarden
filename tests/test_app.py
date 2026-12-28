@@ -142,6 +142,28 @@ class AppTests(unittest.TestCase):
             predict.assert_not_called()
             segment.assert_not_called()
 
+    def test_demo_link_opens_at_requested_time_and_returns_to_upload(self):
+        app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=90)
+        app.query_params["demo"] = "81"
+        with patch.object(detector, "predict") as predict:
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.get("video")[0].proto.start_time, 81)
+            self.assertFalse(app.file_uploader)
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertNotIn("demo", app.query_params)
+            self.assertFalse(app.get("video"))
+            self.assertEqual(len(app.file_uploader), 1)
+            predict.assert_not_called()
+
+    def test_demo_timestamp_falls_back_to_start(self):
+        from interface.demo import start_time
+
+        for value in ("", "-1", "1.5", "1:15", "108", "9" * 10000):
+            self.assertEqual(start_time(value), 0)
+        self.assertEqual(start_time("107"), 107)
+
     def test_clear_and_reupload_same_file(self):
         with patch.object(detector, "predict", return_value=[]) as predict:
             app = self.upload(self.start())
