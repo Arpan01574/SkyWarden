@@ -141,9 +141,10 @@ def show_results(image, boxes):
             st.info("No boxes meet this cutoff. Lower the minimum score to see more.")
         else:
             st.info("No aircraft detected above the model’s 25% cutoff. Try another photo.")
-        overlay = annotate(image, visible)
+        overlay = image
         if visible:
             if "segments" not in st.session_state:
+                overlay = annotate(image, visible)
                 photo.image(
                     overlay,
                     caption="YOLO box preview · preparing SAM",
@@ -184,6 +185,8 @@ def show_results(image, boxes):
                     on_click="ignore",
                 )
             else:
+                if overlay is image:
+                    overlay = annotate(image, visible)
                 st.download_button(
                     "Save box preview",
                     export_png(overlay),

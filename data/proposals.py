@@ -6,12 +6,11 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 from core import ROOT
 from core.segmentation import CHECKPOINTS, load_sam
 
-from .common import IMAGE_TYPES, new_output
+from .common import IMAGE_TYPES, dataset_image, new_output
 
 
 def candidates(dataset):
@@ -71,7 +70,7 @@ def export_proposals(dataset, destination, generator_factory, variant):
             raise ValueError("No unlabeled training images found.")
         generator = generator_factory()
         for path in images:
-            with Image.open(path) as source:
+            with dataset_image(path) as source:
                 rgb = np.asarray(source.convert("RGB"))
             height, width = rgb.shape[:2]
             boxes = []

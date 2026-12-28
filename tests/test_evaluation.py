@@ -142,6 +142,14 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "multiple splits"):
             check_dataset(other / "dataset.yaml", evaluation=True)
 
+    def test_mirrored_reference_cannot_be_used_with_unmirrored_photo(self):
+        mask = self.masks / "aircraft.png"
+        exif = Image.Exif()
+        exif[274] = 2
+        Image.new("L", (8, 4), 255).save(mask, exif=exif)
+        with self.assertRaisesRegex(ValueError, "aligned"):
+            masks.read_pair(self.data.parent / "test/images/aircraft.png", mask)
+
     @patch("evaluation.masks.load_sam")
     def test_unpaired_or_invalid_reference_cannot_produce_a_report(self, _load):
         mask = self.masks / "aircraft.png"

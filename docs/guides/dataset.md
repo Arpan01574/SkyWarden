@@ -60,6 +60,8 @@ test/images/    test/labels/
 
 The [converter](../../data/dataset.py) writes `source`, `split`, `image` and `sha256` to the manifest. The digest covers the copied image bytes. Identical image bytes in different splits, colliding output labels and overlapping input/output paths are rejected. Choose a new destination for each run. No conversion command deletes the originals.
 
+Before training or evaluation, SkyWarden decodes each image and checks that each photo has exactly one matching `.txt` label file. It reports damaged images, unmatched labels and photos that rely on EXIF rotation or mirroring. Correct the source photo and its coordinates together, then regenerate the dataset in a new directory.
+
 ## SAM proposals for human review
 
 The app requires SAM for segmentation. This separate data preparation command uses SAM to suggest regions when training images have no boxes yet. Prepare the [ViT-B checkpoint](../operations/deployment.md#checkpoints) first. Put unlabeled images under `datasets/review_input/train/images/`.

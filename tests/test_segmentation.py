@@ -14,7 +14,7 @@ from PIL import Image
 from core import segmentation
 from core.detector import Detection
 from core.render import export_csv, export_png
-from core.segmentation import combine_masks, segment_boxes
+from core.segmentation import Segment, combine_masks, mask_union, segment_boxes
 
 
 class SegmentationTests(unittest.TestCase):
@@ -62,6 +62,18 @@ class SegmentationTests(unittest.TestCase):
             Detection("An72", 0.47, (5, 2, 9, 6)),
         ]
 
+    def test_mask_union_handles_empty_input_and_rejects_wrong_dimensions(self):
+        self.assertIsNone(mask_union(self.image.size, []).getbbox())
+        wrong = Segment(Image.new("1", (10, 16)), 0.7, 0)
+        with self.assertRaisesRegex(ValueError, "dimensions"):
+            mask_union(self.image.size, [wrong])
+
+    def test_csv_rejects_missing_or_extra_masks(self):
+        item = Segment(Image.new("1", self.image.size), 0.7, 0)
+        for count in (1, 3):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "one mask"):
+                export_csv(self.boxes, self.image.size, [item] * count)
+
     @patch("segment_anything.SamPredictor")
     def test_same_image_prompts_and_union(self, predictor):
         masks = np.zeros((2, 1, 10, 16), dtype=bool)
@@ -104,6 +116,7 @@ class SegmentationTests(unittest.TestCase):
         items = segment_boxes(self.image, boxes, object())
 
         binary, overlay = combine_masks(self.image, items, boxes)
+        self.assertEqual(binary, mask_union(self.image.size, items))
         self.assertEqual(binary.histogram()[255], 32)
         self.assertEqual(overlay.getpixel((0, 0)), self.image.getpixel((0, 0)))
         friend_px = overlay.getpixel((2, 4))

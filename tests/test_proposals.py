@@ -40,6 +40,21 @@ class ProposalTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 export_proposals(source, out, lambda: generator, "vit_b")
 
+    def test_unaligned_image_never_reaches_proposal_generator(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "input"
+            out = Path(folder) / "proposals"
+            images = source / "train/images"
+            images.mkdir(parents=True)
+            exif = Image.Exif()
+            exif[274] = 6
+            Image.new("RGB", (80, 40)).save(images / "new.jpg", exif=exif)
+            generator = Mock()
+            with self.assertRaisesRegex(ValueError, "orientation"):
+                export_proposals(source, out, lambda: generator, "vit_b")
+            generator.generate.assert_not_called()
+            self.assertFalse(out.exists())
+
     def test_invalid_mask(self):
         scores = {"predicted_iou": 0.9, "stability_score": 0.97}
         self.assertIsNone(proposal(dict(scores, bbox=[0, 0, 0, 5]), 10, 10))

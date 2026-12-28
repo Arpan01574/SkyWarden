@@ -137,6 +137,32 @@ class DataTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_dataset(self.output / "dataset.yaml")
 
+    def test_unmatched_label_is_reported_and_preserved(self):
+        self.pairs(4)
+        frames.convert(self.source, self.output)
+        extra = self.output / "train/labels/orphan.txt"
+        extra.write_text("27 0.5 0.5 1 1")
+        with self.assertRaisesRegex(ValueError, "orphan.txt"):
+            check_dataset(self.output / "dataset.yaml")
+        self.assertEqual(extra.read_text(), "27 0.5 0.5 1 1")
+
+    def test_recheck_rejects_damaged_image(self):
+        self.pairs(4)
+        frames.convert(self.source, self.output)
+        photo = next((self.output / "test/images").glob("*.png"))
+        photo.write_bytes(b"damaged")
+        with self.assertRaisesRegex(ValueError, "Cannot decode dataset image"):
+            check_dataset(self.output / "dataset.yaml", evaluation=True)
+
+    def test_exif_rotation_requires_aligned_labels_before_conversion(self):
+        self.pairs(4)
+        exif = Image.Exif()
+        exif[274] = 6
+        Image.new("RGB", (100, 80)).save(self.source / "1.png", exif=exif)
+        with self.assertRaisesRegex(ValueError, "orientation"):
+            frames.convert(self.source, self.output)
+        self.assertFalse(self.output.exists())
+
     def test_training_rejects_wrong_class_order_and_missing_labels(self):
         self.pairs(6)
         frames.convert(self.source, self.output)

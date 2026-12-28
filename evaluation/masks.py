@@ -1,7 +1,6 @@
 """Measure SAM mask quality with labeled prompts or the app's YOLO detections."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -11,26 +10,24 @@ from PIL import Image
 
 from core import CHECKPOINT
 from core.detector import MIN_SCORE, Detection, predict, read_image
-from core.segmentation import CHECKPOINTS, combine_masks, fetch_base, load_sam, segment_boxes
-from data.common import CLASS_NAMES, new_output
+from core.segmentation import CHECKPOINTS, fetch_base, load_sam, mask_union, segment_boxes
+from data.common import CLASS_NAMES, dataset_image, file_sha256, new_output
 from data.dataset import check_dataset, read_boxes
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def read_pair(photo, reference):
     """Apply the app's resize to both inputs, preserving binary reference values."""
-    with Image.open(photo) as original:
-        if original.getexif().get(274, 1) != 1:
-            raise ValueError(f"Bake orientation into the photo and its labels first: {photo}")
+    with dataset_image(photo) as original:
         original_size = original.size
     with photo.open("rb") as stream:
         image = read_image(stream)
     with Image.open(reference) as mask:
-        if mask.format != "PNG" or mask.mode not in ("1", "L") or mask.size != original_size:
+        if (
+            mask.format != "PNG"
+            or mask.mode not in ("1", "L")
+            or mask.size != original_size
+            or mask.getexif().get(274, 1) != 1
+        ):
             raise ValueError(f"Expected an aligned, single-channel PNG: {reference}")
         mask = mask.convert("L")
         values = set(np.unique(np.asarray(mask)))
@@ -67,11 +64,11 @@ def scores(tp, fp, fn):
 
 
 def measure(image, truth, boxes, sam):
-    predicted = np.zeros_like(truth)
     if boxes:
         segments = segment_boxes(image, boxes, sam, allow_empty=True)
-        mask, _ = combine_masks(image, segments)
-        predicted = np.asarray(mask) > 0
+        predicted = np.asarray(mask_union(image.size, segments)) > 0
+    else:
+        predicted = np.zeros_like(truth)
     tp = int(np.count_nonzero(predicted & truth))
     return scores(tp, int(predicted.sum()) - tp, int(truth.sum()) - tp)
 
@@ -99,13 +96,13 @@ def evaluate(args):
             "split": "test",
             "prompts": args.prompts,
             "variant": args.variant,
-            "sam_sha256": digest(path),
+            "sam_sha256": file_sha256(path),
             "images": [],
         }
         if args.prompts == "detector":
             weights = (args.weights or CHECKPOINT).resolve(strict=True)
             stat = weights.stat()
-            report.update(detector_sha256=digest(weights), minimum_score=MIN_SCORE)
+            report.update(detector_sha256=file_sha256(weights), minimum_score=MIN_SCORE)
 
         for photo in photos:
             reference = masks / (photo.stem + ".png")
@@ -119,8 +116,8 @@ def evaluate(args):
             report["images"].append(
                 {
                     "file": photo.name,
-                    "image_sha256": digest(photo),
-                    "reference_sha256": digest(reference),
+                    "image_sha256": file_sha256(photo),
+                    "reference_sha256": file_sha256(reference),
                     "boxes": len(boxes),
                     **measure(image, truth, boxes, sam),
                 }

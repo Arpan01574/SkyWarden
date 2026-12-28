@@ -1,6 +1,5 @@
 """Shared SAM weight handling and box-prompted mask generation."""
 
-import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -8,6 +7,8 @@ from zipfile import is_zipfile
 
 import numpy as np
 from PIL import Image, ImageChops
+
+from data.common import file_sha256
 
 from . import ROOT
 
@@ -24,9 +25,7 @@ _download_lock = Lock()
 
 def verify_base(path):
     """Check a local copy of Meta's ViT-B checkpoint without loading the model."""
-    with path.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    if digest != BASE_SHA256:
+    if file_sha256(path) != BASE_SHA256:
         raise ValueError(
             f"SAM ViT-B checksum mismatch for {path}. Move the file aside and run "
             "python -m core.segmentation --download again."
@@ -121,32 +120,43 @@ def segment_boxes(image, boxes, model, *, allow_empty=False):
     return segments
 
 
+def mask_union(size, segments):
+    """Count overlapping pixels once, without rendering a color preview."""
+    mask = None
+    for item in segments:
+        if item.mask.size != size:
+            raise ValueError("Mask dimensions must match the photo.")
+        layer = item.mask.convert("L")
+        mask = layer if mask is None else ImageChops.lighter(mask, layer)
+    return mask if mask is not None else Image.new("L", size)
+
+
 def combine_masks(image, segments, boxes=None):
     """Return the visible union as a binary PNG-ready mask and a tinted preview."""
-    mask = Image.new("L", image.size)
-    for item in segments:
-        mask = ImageChops.lighter(mask, item.mask.convert("L"))
     if boxes is None:
+        mask = mask_union(image.size, segments)
         tint = Image.blend(image, Image.new("RGB", image.size, "#00E3B1"), 0.45)
         return mask, Image.composite(tint, image, mask)
 
     from .render import ALLEGIANCE_COLORS
 
-    grouped = {"Friend": None, "Unknown": None, "Enemy": None}
+    # Render the red category last to match the banner's display priority.
+    grouped = {"Friend": [], "Unknown": [], "Enemy": []}
     for item, box in zip(segments, boxes, strict=True):
         status = box.allegiance if box.allegiance in grouped else "Unknown"
-        layer = item.mask.convert("L")
-        grouped[status] = layer if grouped[status] is None else ImageChops.lighter(grouped[status], layer)
+        grouped[status].append(item)
 
+    mask = Image.new("L", image.size)
     overlay = image.copy()
-    # Render the red category last to match the banner's display priority.
-    for status in ("Friend", "Unknown", "Enemy"):
-        layer = grouped[status]
-        if layer is not None:
-            accent = ALLEGIANCE_COLORS[status][1]
-            alpha = 0.45 if status == "Enemy" else 0.40
-            tint = Image.blend(image, Image.new("RGB", image.size, accent), alpha)
-            overlay = Image.composite(tint, overlay, layer)
+    for status, items in grouped.items():
+        if not items:
+            continue
+        layer = mask_union(image.size, items)
+        mask = ImageChops.lighter(mask, layer)
+        accent = ALLEGIANCE_COLORS[status][1]
+        alpha = 0.45 if status == "Enemy" else 0.40
+        tint = Image.blend(image, Image.new("RGB", image.size, accent), alpha)
+        overlay = Image.composite(tint, overlay, layer)
     return mask, overlay
 
 

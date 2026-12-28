@@ -5,7 +5,6 @@ from io import BytesIO, StringIO
 
 from PIL import ImageDraw, ImageFont
 
-
 # Badge fill, box/mask accent, and badge text colors per allegiance.
 ALLEGIANCE_COLORS = {
     "Friend": ("#0F5132", "#22C55E", "#ECFDF5"),
@@ -42,6 +41,8 @@ def annotate(image, boxes):
 
 
 def export_csv(boxes, image_size, segments=None):
+    if segments is not None and len(segments) != len(boxes):
+        raise ValueError("Expected one mask per exported box.")
     stream = StringIO()
     writer = csv.writer(stream)
     fields = [

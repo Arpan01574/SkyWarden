@@ -62,16 +62,11 @@ def examples(source, seed, test_only=False):
         missing = sorted(images.keys() ^ labels.keys())
         raise ValueError(f"Unpaired images or annotations: {missing[:5]}")
     keys = sorted(images)
-    if test_only:
-        for key in keys:
-            image = images[key]
-            label = convert_csv_to_yolo(labels[key], *image_size(image), allow_empty=True)
-            yield "test", image, image.name, label
-        return
-    if len(keys) < 3:
-        raise ValueError("At least three labeled images are needed for three splits.")
-    random.Random(seed).shuffle(keys)
-    test_count = max(1, round(len(keys) * 0.1))
+    if not test_only:
+        if len(keys) < 3:
+            raise ValueError("At least three labeled images are needed for three splits.")
+        random.Random(seed).shuffle(keys)
+    test_count = len(keys) if test_only else max(1, round(len(keys) * 0.1))
     val_count = max(1, round(len(keys) * 0.2))
     for index, key in enumerate(keys):
         if index < test_count:
@@ -81,7 +76,7 @@ def examples(source, seed, test_only=False):
         else:
             split = "train"
         image = images[key]
-        label = convert_csv_to_yolo(labels[key], *image_size(image))
+        label = convert_csv_to_yolo(labels[key], *image_size(image), allow_empty=test_only)
         yield split, image, image.name, label
 
 

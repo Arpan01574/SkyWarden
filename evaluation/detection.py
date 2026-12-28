@@ -1,7 +1,6 @@
 """Evaluate a selected checkpoint on a separately documented test split."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -10,6 +9,7 @@ import yaml
 from core import CHECKPOINT
 from core.train import add_run_options, run_paths
 from core.weights import detector_from
+from data.common import file_sha256
 
 
 def evaluate(args):
@@ -27,11 +27,9 @@ def evaluate(args):
         plots=True,
         exist_ok=False,
     )
-    with args.weights.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
     record = {
         "split": "test",
-        "weights_sha256": digest,
+        "weights_sha256": file_sha256(args.weights),
         "image_size": args.imgsz,
         "metrics": {name: float(value) for name, value in report.results_dict.items()},
     }

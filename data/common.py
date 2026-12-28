@@ -1,11 +1,13 @@
-"""Shared label order and safe publication of derived datasets."""
+"""Shared label order, file checks and safe publication of derived datasets."""
 
+import hashlib
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import yaml
-from PIL import Image
+from PIL.Image import DecompressionBombError
+from PIL.Image import open as open_image
 
 CLASS_NAMES = [
     "A10",
@@ -170,9 +172,7 @@ ENEMY_CLASSES = (
     "V22",
     "XB70",
 )
-ALLEGIANCE_MAP = {name: "Friend" for name in FRIEND_CLASSES} | {
-    name: "Enemy" for name in ENEMY_CLASSES
-}
+ALLEGIANCE_MAP = dict.fromkeys(FRIEND_CLASSES, "Friend") | dict.fromkeys(ENEMY_CLASSES, "Enemy")
 
 SPLITS = ("train", "val", "test")
 IMAGE_TYPES = {".jpg", ".jpeg", ".png"}
@@ -199,11 +199,28 @@ def allegiance(name):
     return ALLEGIANCE_MAP.get(normalize_class_name(name), "Unknown")
 
 
+def file_sha256(path):
+    """Hash the file bytes without loading a whole checkpoint into memory."""
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+@contextmanager
+def dataset_image(path):
+    """Use the same pixel coordinates for annotations, proposals and evaluation."""
+    try:
+        with open_image(path, formats=("JPEG", "PNG")) as image:
+            if image.getexif().get(274, 1) != 1:
+                raise ValueError(f"Bake orientation into the photo and its labels first: {path}")
+            yield image
+    except (OSError, SyntaxError, ImportError, DecompressionBombError) as error:
+        raise ValueError(f"Cannot decode dataset image: {path}") from error
+
+
 def image_size(path):
-    with Image.open(path) as image:
-        size = image.size
+    with dataset_image(path) as image:
         image.load()
-    return size
+        return image.size
 
 
 @contextmanager

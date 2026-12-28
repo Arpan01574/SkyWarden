@@ -1,14 +1,28 @@
 """Write each image and label pair once and retain its split and source provenance."""
 
 import csv
-import hashlib
 import math
 import shutil
 from pathlib import Path
 
 import yaml
 
-from .common import CLASS_NAMES, IMAGE_TYPES, SPLITS, new_output, prepare_folders
+from .common import (
+    CLASS_NAMES,
+    IMAGE_TYPES,
+    SPLITS,
+    file_sha256,
+    image_size,
+    new_output,
+    prepare_folders,
+)
+
+
+def _check_split(image, split, seen):
+    digest = file_sha256(image)
+    if seen.setdefault(digest, split) != split:
+        raise ValueError(f"Identical image in multiple splits: {image}")
+    return digest
 
 
 def write_dataset(source, destination, examples, *, test_only=False):
@@ -31,10 +45,7 @@ def write_dataset(source, destination, examples, *, test_only=False):
                 seen_names.add(key)
                 image = output / split / "images" / name
                 shutil.copyfile(original, image)
-                with image.open("rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                if seen_images.setdefault(digest, split) != split:
-                    raise ValueError(f"Identical image in multiple splits: {original}")
+                digest = _check_split(image, split, seen_images)
                 (output / split / "labels" / f"{stem}.txt").write_text(label, encoding="utf-8")
                 rows.writerow([original.relative_to(source).as_posix(), split, name, digest])
                 counts[split] += 1
@@ -86,20 +97,26 @@ def check_dataset(path, *, evaluation=False):
             raise ValueError(f"Expected {split}/images relative to dataset.yaml.")
         images = path.parent / split / "images"
         labels = images.parent / "labels"
+        if any(folder.is_symlink() for folder in (images.parent, images, labels)):
+            raise ValueError(f"Expected local image and label directories in {split}")
         if not images.is_dir() or not labels.is_dir():
             raise ValueError(f"Missing images or labels in {split}")
         entries = list(images.iterdir())
-        if any(p.is_dir() or p.is_symlink() for p in entries):
+        if any(p.is_symlink() or not p.is_file() for p in entries):
             raise ValueError(f"Expected a flat directory of local images: {images}")
         files = [p for p in entries if p.suffix.lower() in IMAGE_TYPES]
         if len(files) != len(entries) or len({p.stem.casefold() for p in files}) != len(files):
             raise ValueError(f"Unexpected files or ambiguous image names in {images}")
         if not files:
             raise ValueError(f"No images in {images}")
+        expected = {f"{image.stem}.txt" for image in files}
+        for label in labels.iterdir():
+            if label.suffix.lower() == ".txt" and (
+                label.is_symlink() or not label.is_file() or label.name not in expected
+            ):
+                raise ValueError(f"Unexpected label without a matching local image: {label}")
         for image in files:
             read_boxes(labels / f"{image.stem}.txt", allow_empty=standalone)
-            with image.open("rb") as stream:
-                digest = hashlib.file_digest(stream, "sha256").digest()
-            if seen.setdefault(digest, split) != split:
-                raise ValueError(f"Identical image in multiple splits: {image}")
+            image_size(image)
+            _check_split(image, split, seen)
     return path
